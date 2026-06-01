@@ -1,6 +1,5 @@
 """scripts/start-cfo-server.sh invariants — exists, executable, idempotent."""
 
-import os
 import subprocess
 import time
 from pathlib import Path
