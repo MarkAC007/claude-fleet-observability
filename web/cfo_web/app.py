@@ -22,8 +22,10 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, URLSafeTimedSerializer
+from pathlib import Path
 
 from cfo_web.local_auth import (
     get_local_store,
@@ -31,7 +33,16 @@ from cfo_web.local_auth import (
     verify_password,
 )
 from cfo_web.oidc import fetch_discovery, load_config, make_pkce_pair, make_state_token
+from cfo_web.panels.filter_options import filter_options
+from cfo_web.panels.hooks import hooks_activity
+from cfo_web.panels.productivity import productivity
+from cfo_web.panels.sessions import sessions as sessions_panel
+from cfo_web.panels.summary import summary as summary_panel
+from cfo_web.panels.tools import edit_acceptance, latency
+from cfo_web.panels.usage_tokens import usage_tokens
+from cfo_web.scope import AuthCtx
 from cfo_web.users import get_user_store, upsert_from_claims
+from cfo_web.wiring import panel_dependencies
 
 
 def _state_signer() -> URLSafeTimedSerializer:
@@ -54,6 +65,25 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="claude-fleet-observability — web", lifespan=lifespan)
+
+_DIST = Path(__file__).resolve().parent / "static" / "dist"
+
+
+def _mount_spa() -> None:
+    """Mount the React SPA at `/` if a built dist/ directory is present.
+
+    The mount is added LAST so /auth/*, /api/*, /healthz keep their
+    precedence over the catch-all static serving.
+    """
+    if not _DIST.exists() or not (_DIST / "index.html").exists():
+        return
+
+    @app.get("/")
+    def _spa_root() -> FileResponse:
+        return FileResponse(_DIST / "index.html")
+
+    app.mount("/assets", StaticFiles(directory=_DIST / "assets", check_dir=False), name="spa-assets")
+    app.mount("/static", StaticFiles(directory=_DIST.parent, check_dir=False), name="spa-static")
 
 
 @app.get("/healthz")
@@ -225,6 +255,124 @@ def _issue_session(user_row, redirect_to: str = "/") -> Response:
     return resp
 
 
+def _ctx_from_headers(request: Request) -> AuthCtx:
+    """Reconstruct the AuthCtx from the X-Auth-* headers Caddy injects."""
+    return AuthCtx(
+        role=request.headers.get("x-auth-role", "viewer"),
+        account_uuid=request.headers.get("x-auth-account-uuid") or None,
+        enduser_id=request.headers.get("x-auth-enduser-id") or None,
+    )
+
+
+def _params_from_query(request: Request) -> dict[str, str]:
+    return {k: v for k, v in request.query_params.items()}
+
+
+@app.get("/api/summary")
+def api_summary(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return summary_panel(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/sessions")
+def api_sessions(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return sessions_panel(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        prom=deps["prom"],
+        store=get_user_store(),
+        teams_by_account_uuid=deps["teams_by_account_uuid"],
+        teams_by_enduser_id=deps["teams_by_enduser_id"],
+    )
+
+
+@app.get("/api/usage/tokens")
+def api_usage_tokens(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return usage_tokens(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/tools/latency")
+def api_tools_latency(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return latency(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/tools/edit-acceptance")
+def api_tools_edit_acceptance(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return edit_acceptance(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/hooks/activity")
+def api_hooks_activity(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return hooks_activity(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/productivity")
+def api_productivity(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return productivity(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/filters/options")
+def api_filter_options(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return filter_options(
+        ctx,
+        store=get_user_store(),
+        teams_by_account_uuid=deps["teams_by_account_uuid"],
+        teams_by_enduser_id=deps["teams_by_enduser_id"],
+    )
+
+
 @app.post("/auth/local")
 def auth_local(email: str = Form(...), password: str = Form(...)) -> Response:
     """Local-account fallback for the bootstrap admin (DESIGN §5)."""
@@ -240,3 +388,6 @@ def auth_local(email: str = Form(...), password: str = Form(...)) -> Response:
     if user_row is None:
         return JSONResponse({"error": "user_record_missing"}, status_code=500)
     return _issue_session(user_row, redirect_to="/")
+
+
+_mount_spa()

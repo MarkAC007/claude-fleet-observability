@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-for d in (REPO / "web", REPO / "mock-oidc"):
+for d in (REPO / "web", REPO / "mock-oidc", REPO):
     p = str(d)
     if p not in sys.path:
         sys.path.insert(0, p)

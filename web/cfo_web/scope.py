@@ -8,13 +8,22 @@ The contract (verbatim from the design):
 The join key is always the immutable telemetry identifier (account_uuid for
 OAuth, the equivalent free-text id for non-OAuth). The mutable identifier
 that is documented as DISPLAY ONLY is intentionally not consulted here —
-structural assertions in tests/test_scope_to_user.py enforce this at the AST
-level.
+structural assertions in tests/test_scope_to_user.py + tests/test_scope_filter.py
+enforce this at the AST level.
+
+M3 adds `scope_to_filter`, which is the same contract reified on FilterSpec
+*before* any backend translates to SQL/PromQL. This makes the scope predicate
+the first WHERE clause / first label selector mechanically — there is no
+"did we remember to inject it?" failure mode.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from cfo_web.filters import FilterSpec
 
 
 @dataclass
@@ -53,3 +62,25 @@ def _append_where(query: str, clause: str) -> str:
     if " WHERE " in query.upper():
         return f"{query} AND {clause}"
     return f"{query} WHERE {clause}"
+
+
+def scope_to_filter(spec: "FilterSpec", ctx: AuthCtx) -> "FilterSpec":
+    """Reify the §5 scope contract on a FilterSpec.
+
+    admin → identity. non-admin → forced-scope to own immutable join key;
+    cannot widen via incoming identity filters. non-admin without a link → deny.
+    """
+    if ctx.role == "admin":
+        return spec
+    if ctx.account_uuid:
+        spec.account_uuids = [ctx.account_uuid]
+        spec.enduser_ids = []
+        return spec
+    if ctx.enduser_id:
+        spec.enduser_ids = [ctx.enduser_id]
+        spec.account_uuids = []
+        return spec
+    spec.deny_all = True
+    spec.account_uuids = []
+    spec.enduser_ids = []
+    return spec

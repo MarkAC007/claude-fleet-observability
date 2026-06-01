@@ -43,3 +43,47 @@ def test_installs_requirements_before_app_copy():
     assert req_pos != -1, "must reference requirements.txt"
     assert src_pos != -1, "must COPY cfo_web/*.py"
     assert req_pos < src_pos, "deps install must come before app COPY for cache reuse"
+
+
+# ------------------------------------------------------------------ M3 SPA stage
+
+
+def test_has_multi_stage_with_node_builder():
+    """M3 adds a Node 20 build stage that produces the SPA dist/."""
+    text = _text()
+    assert re.search(
+        r"^\s*FROM\s+node:20[\w.\-:@]*\s+AS\s+ui-build", text, re.MULTILINE
+    ), "web/Dockerfile must declare a Node 20 build stage named `ui-build`"
+
+
+def test_spa_npmrc_copied_before_npm_ci():
+    """Anti: npm ci must run after .npmrc is copied (supply-chain lockdown)."""
+    text = _text()
+    npmrc_pos = text.find(".npmrc")
+    ci_pos = text.find("npm ci")
+    assert npmrc_pos != -1, "Dockerfile must COPY the SPA .npmrc"
+    assert ci_pos != -1, "Dockerfile must `npm ci` in the ui-build stage"
+    assert npmrc_pos < ci_pos, ".npmrc must be COPY'd before `npm ci`"
+
+
+def test_dockerfile_uses_npm_ci_not_install():
+    """`npm install` is forbidden — lockfile-respecting ci is the rule."""
+    text = _text()
+    # Find any `npm install` lines that aren't a build command.
+    bad_lines = [
+        ln
+        for ln in text.splitlines()
+        if "npm install" in ln and "ci" not in ln
+    ]
+    assert not bad_lines, f"Dockerfile must use `npm ci`, not `npm install`: {bad_lines}"
+
+
+def test_spa_dist_copied_from_ui_build_stage():
+    text = _text()
+    assert re.search(
+        r"COPY\s+--from=ui-build\s+\S+\s+/app/cfo_web/static/dist/?",
+        text,
+    ), (
+        "final stage must `COPY --from=ui-build ... /app/cfo_web/static/dist/` "
+        "to ship the built SPA"
+    )
