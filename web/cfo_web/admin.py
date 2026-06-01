@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os as _os
 from dataclasses import asdict
+from pathlib import Path
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
@@ -199,12 +201,46 @@ def create_redaction_rule(
     return body
 
 
+_DEFAULT_OVERLAY_PATH = Path("/etc/otelcol/redaction-overlay.yaml")
+
+
+def _overlay_path() -> Path:
+    override = _os.environ.get("CFO_REDACTION_OVERLAY_PATH")
+    if override:
+        return Path(override)
+    return _DEFAULT_OVERLAY_PATH
+
+
 @router.get("/redaction/preview")
 def redaction_preview(request: Request) -> Response:
     _require_admin(request)
     rules = get_redaction_rules_store().list_active()
     text = render_redaction_overlay(rules)
     return Response(content=text, media_type="application/yaml")
+
+
+@router.post("/redaction/apply")
+def redaction_apply(request: Request) -> dict:
+    _require_admin(request)
+    rules = get_redaction_rules_store().list_active()
+    text = render_redaction_overlay(rules)
+    sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    path = _overlay_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+    actor = _actor_user_id(request)
+    payload = {"sha256": sha256, "pending_restart": True, "path": str(path)}
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="redaction.apply",
+        target_type="otel_collector_overlay",
+        target_id=str(path),
+        before_json=None,
+        after_json=payload,
+    )
+    return payload
 
 
 @router.delete("/redaction/rules/{rule_id}", status_code=204)
