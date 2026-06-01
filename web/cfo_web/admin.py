@@ -35,6 +35,14 @@ from cfo_web.settings_store import (
     get_redaction_rules_store,
     get_telemetry_settings_store,
 )
+from cfo_web.users import get_user_store
+
+
+# Module-level latch — once a bootstrap succeeds in this process, no
+# subsequent call may succeed even if CFO_FIRST_RUN is still set. Surviving
+# beyond process restart is the env var's job; surviving within is this
+# flag's job.
+_bootstrap_consumed = False
 
 _ALLOWED_PROTOCOLS = frozenset({"grpc", "http/json", "http/protobuf"})
 
@@ -79,6 +87,70 @@ def _actor_user_id(request: Request) -> int | None:
         return int(raw)
     except ValueError:
         return None
+
+
+class BootstrapAdminIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(..., min_length=3)
+    one_time_code: str = Field(..., min_length=16, max_length=16)
+
+
+@router.post("/bootstrap")
+def bootstrap_admin(payload: BootstrapAdminIn = Body(...)) -> dict:
+    """First-run admin bootstrap.
+
+    Gate: `CFO_FIRST_RUN=1` env var must be set (lifespan sets it from compose
+    on a fresh-volume start). Once the call succeeds in-process, the module
+    latch `_bootstrap_consumed` flips so subsequent calls refuse even while
+    the env var is still set. Restart-to-rebootstrap would require operator
+    action (set CFO_FIRST_RUN again AND restart the process AND set
+    CFO_BOOTSTRAP_CODE to a fresh value).
+
+    No `_require_admin` — the whole point is to mint the first admin.
+    """
+    global _bootstrap_consumed
+    if _os.environ.get("CFO_FIRST_RUN") != "1":
+        raise HTTPException(
+            status_code=403, detail="first-run bootstrap disabled"
+        )
+    if _bootstrap_consumed:
+        raise HTTPException(
+            status_code=403,
+            detail="first-run bootstrap already consumed (restart with a fresh code to retry)",
+        )
+    expected = _os.environ.get("CFO_BOOTSTRAP_CODE", "")
+    if len(expected) != 16 or payload.one_time_code != expected:
+        raise HTTPException(status_code=403, detail="invalid bootstrap code")
+
+    store = get_user_store()
+    email = payload.email
+    row = store.insert(
+        oidc_subject=None,
+        account_uuid=None,
+        enduser_id=None,
+        email=email,
+        email_normalized=email.lower(),
+        display_name=email,
+        role="admin",
+    )
+    # Audit row: NEVER include the one_time_code in before_/after_json.
+    get_audit_log_store().append(
+        actor_user_id=None,
+        action="bootstrap_admin",
+        target_type="users",
+        target_id=str(row.id),
+        before_json=None,
+        after_json={"email": email, "role": "admin", "user_id": row.id},
+    )
+    _bootstrap_consumed = True
+    return {"email": email, "role": "admin", "user_id": row.id}
+
+
+def _reset_bootstrap_consumed_for_tests() -> None:
+    """Test-only hook so the module latch resets between test cases."""
+    global _bootstrap_consumed
+    _bootstrap_consumed = False
 
 
 @router.get("/telemetry-settings")
