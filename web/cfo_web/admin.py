@@ -10,12 +10,15 @@ Endpoints land incrementally across M4 steps; the router is wired into
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 
 from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 
 from cfo_web.audit_log import get_audit_log_store
+from cfo_web.managed_settings import OS_PATHS, generate
 from cfo_web.settings_store import (
     DEFAULT_OTLP_ENDPOINT,
     DEFAULT_OTLP_PROTOCOL,
@@ -100,3 +103,27 @@ def put_telemetry_settings(
         after_json=asdict(after),
     )
     return asdict(after)
+
+
+def _validated_os(os_param: str) -> str:
+    if os_param not in OS_PATHS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"os must be one of {sorted(OS_PATHS)}",
+        )
+    return os_param
+
+
+@router.get("/managed-settings/download")
+def download_managed_settings(request: Request, os: str) -> Response:
+    _require_admin(request)
+    _validated_os(os)
+    blob = generate(get_telemetry_settings_store().get())
+    payload = json.dumps(blob, indent=2, sort_keys=True).encode("utf-8")
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="managed-settings.json"',
+        },
+    )
