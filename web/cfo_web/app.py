@@ -32,6 +32,7 @@ from cfo_web.admin import router as admin_router
 from cfo_web.agent_api import router as agent_router
 from cfo_web.audit_log import PgAuditLogStore, set_audit_log_store
 from cfo_web.audit_log_api import router as audit_log_router
+from cfo_web.users_api import router as users_router
 from cfo_web.brand import resolve_brand
 from cfo_web.brand_store import get_brand_store
 from cfo_web.local_auth import (
@@ -107,6 +108,7 @@ app.include_router(skills_router)
 app.include_router(mcp_router)
 app.include_router(agent_router)
 app.include_router(audit_log_router)
+app.include_router(users_router)
 
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
 
