@@ -34,6 +34,9 @@ from cfo_web.local_auth import (
     verify_password,
 )
 from cfo_web.oidc import fetch_discovery, load_config, make_pkce_pair, make_state_token
+from cfo_web.skill_bundle import load_bundle
+from cfo_web.skills import seed_bundle
+from cfo_web.skills_store import get_skills_store
 from cfo_web.panels.filter_options import filter_options
 from cfo_web.panels.hooks import hooks_activity
 from cfo_web.panels.productivity import productivity
@@ -58,10 +61,16 @@ SESSION_COOKIE = "cfo_session"
 SESSION_MAX_AGE = 60 * 60 * 12  # 12h
 
 
+SKILL_BUNDLE_ROOT = Path(os.environ.get("CFO_SKILL_BUNDLE_ROOT", "/app/skill-bundle"))
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Idempotent bootstrap. No-op when CFO_BOOTSTRAP_ADMIN_* env vars are unset.
     seed_bootstrap_admin(get_user_store(), get_local_store())
+    # Idempotent: load_bundle returns [] when manifest.yaml is absent (dev
+    # without a built skill-bundle), seed_bundle preserves admin lifecycle.
+    seed_bundle(get_skills_store(), load_bundle(SKILL_BUNDLE_ROOT))
     yield
 
 
