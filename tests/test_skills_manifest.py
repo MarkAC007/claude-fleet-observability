@@ -23,8 +23,6 @@ Antis (verified here):
 - Recommended skills appear only when the user has opted in.
 """
 
-import os
-from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient

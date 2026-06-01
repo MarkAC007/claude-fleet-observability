@@ -3,7 +3,6 @@
 Streams a file out of `skill-bundle/`. Same bearer auth as manifest.
 """
 
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient

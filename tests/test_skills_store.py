@@ -130,7 +130,7 @@ def test_upsert_bundled_idempotent_keeps_lifecycle_state():
 
 def test_list_filters_by_status_and_requirement():
     store = InMemorySkillsRegistryStore()
-    a = store.upsert_bundled(
+    store.upsert_bundled(
         name="a", version="1.0.0", requirement="mandatory",
         description="", manifest_json={"files": []},
     )
