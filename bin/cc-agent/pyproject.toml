@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cc-agent"
+version = "0.1.0"
+description = "claude-fleet-observability cc-agent daemon"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "claude-fleet-observability" }]
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.7",
+]
+
+[project.scripts]
+cc-agent = "cc_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cc_agent*"]
