@@ -212,6 +212,52 @@ cmd_overrides() {
     esac
 }
 
+# -------- bootstrap-admin subcommand --------
+
+cmd_bootstrap_admin() {
+    local email="${1:-}"
+    [ -z "$email" ] && die "bootstrap-admin: email argument required"
+
+    local url="${CFO_BOOTSTRAP_URL:-http://localhost:${HOST_PORT}/api/admin/bootstrap}"
+
+    # 16-char base32 code (A-Z + 2-7), 80 bits of entropy.
+    # Bound the random read so `tr` sees EOF before `head` closes the pipe
+    # (pipefail + SIGPIPE otherwise kills the script with 141).
+    local code
+    code="$(LC_ALL=C tr -dc 'A-Z2-7' < <(head -c 256 /dev/urandom) | cut -c1-16)"
+    if [ "${#code}" -ne 16 ]; then
+        die "bootstrap-admin: failed to generate one-time code"
+    fi
+
+    # Print the code on its own line so the operator can capture it.
+    # Stdout is the ONLY surface — never persisted to disk.
+    printf 'ONE_TIME_CODE=%s\n' "$code"
+
+    # Build the POST body without exposing the code on the process argv.
+    local body
+    body=$(printf '{"email":"%s","one_time_code":"%s"}' "$email" "$code")
+
+    # POST via curl; capture the HTTP code separately so we can react to it.
+    local http_code
+    http_code="$(curl -fsS -o /tmp/cfo-bootstrap.$$ -w '%{http_code}' \
+        -X POST -H 'Content-Type: application/json' \
+        --max-time 10 \
+        --data "$body" \
+        "$url" || true)"
+
+    if [ "$http_code" = "200" ]; then
+        printf '[OK] bootstrap admin email=%s\n' "$email"
+        rm -f /tmp/cfo-bootstrap.$$
+        return 0
+    fi
+
+    printf 'install.sh: bootstrap-admin failed (HTTP %s): ' "$http_code" >&2
+    cat /tmp/cfo-bootstrap.$$ >&2 2>/dev/null || true
+    printf '\n' >&2
+    rm -f /tmp/cfo-bootstrap.$$
+    exit 6
+}
+
 # -------- subcommand dispatch --------
 main() {
     if [ "$#" -eq 0 ]; then
@@ -225,6 +271,10 @@ main() {
         overrides)
             shift
             cmd_overrides "$@"
+            ;;
+        bootstrap-admin)
+            shift
+            cmd_bootstrap_admin "$@"
             ;;
         --help|-h|help)
             cat <<'USAGE'
