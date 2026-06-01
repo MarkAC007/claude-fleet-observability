@@ -22,7 +22,6 @@ row.
 from __future__ import annotations
 
 import os
-from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -30,13 +29,11 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from cfo_web.agent_release_store import (
-    AgentReleaseStore,
     ReleaseConfig,
     get_agent_release_store,
 )
 from cfo_web.agent_tokens import (
     AgentTokenError,
-    AgentTokenStore,
     get_agent_token_store,
 )
 from cfo_web.audit_log import get_audit_log_store
@@ -252,7 +249,6 @@ def _render_platforms(template: Optional[str], version: Optional[str]) -> dict:
         "https://github.com/MarkAC007/claude-fleet-observability/releases/"
         "download/cc-agent-v{version}/cc-agent-{platform}.pyz"
     )
-    sig_fallback = fallback + ".sig.bundle"
     base = template or fallback
     sig = base + ".sig.bundle"
     for plat in _PLATFORMS:

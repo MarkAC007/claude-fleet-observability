@@ -15,7 +15,6 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
@@ -25,13 +24,17 @@ def otlp_server():
     captured: list[dict] = []
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *a, **kw): return
+        def log_message(self, *a, **kw):
+            return
+
         def do_POST(self):
             length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(length)
             captured.append({"path": self.path, "headers": dict(self.headers),
                              "body": json.loads(body)})
-            self.send_response(202); self.send_header("Content-Length", "0"); self.end_headers()
+            self.send_response(202)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -39,7 +42,8 @@ def otlp_server():
     try:
         yield srv, captured
     finally:
-        srv.shutdown(); srv.server_close()
+        srv.shutdown()
+        srv.server_close()
 
 
 def _write_jsonl(path: Path, lines: list[dict]):
@@ -104,12 +108,6 @@ def test_backfill_state_file_resumes_from_offset(tmp_path, monkeypatch, otlp_ser
     base = f"http://127.0.0.1:{srv.server_address[1]}/v1/logs"
     rc = run(otlp_url=base, otlp_token="x")
     assert rc == 0
-    first_count = sum(
-        len(rec.get("logRecords", []))
-        for r in captured
-        for resource_log in r["body"].get("resourceLogs", [])
-        for rec in resource_log.get("scopeLogs", [])
-    )
     captured.clear()
     # Second run on unchanged file → no records shipped.
     rc = run(otlp_url=base, otlp_token="x")

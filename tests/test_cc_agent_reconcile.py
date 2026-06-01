@@ -73,14 +73,17 @@ def fake_manifest_server():
             if self.path.startswith("/api/skills/content/"):
                 body = canned["content"].get(self.path)
                 if body is None:
-                    self.send_response(404); self.end_headers(); return
+                    self.send_response(404)
+                    self.end_headers()
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
                 return
-            self.send_response(404); self.end_headers()
+            self.send_response(404)
+            self.end_headers()
 
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -88,7 +91,8 @@ def fake_manifest_server():
     try:
         yield srv, canned, sec_md, helper
     finally:
-        srv.shutdown(); srv.server_close()
+        srv.shutdown()
+        srv.server_close()
 
 
 def _ctx(api_url: str, skills_dir: Path):

@@ -29,7 +29,7 @@ import hashlib
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Iterable, Optional, Protocol
+from typing import Optional, Protocol
 
 
 OTC_CHARSET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # 31 symbols — strip O,I,L,0,1

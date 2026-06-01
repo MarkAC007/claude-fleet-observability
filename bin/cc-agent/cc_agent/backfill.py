@@ -65,7 +65,6 @@ def _to_log_record(line: dict) -> Optional[dict]:
 
     name_short = line.get("event_name") or "user_prompt"
     canonical = name_short if "." in name_short else f"claude_code.{name_short}"
-    ts = line.get("ts") or line.get("timestamp")
 
     attrs = [{"key": "event.name", "value": {"stringValue": name_short}}]
     if account_uuid:

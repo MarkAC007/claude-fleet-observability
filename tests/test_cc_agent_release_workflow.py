@@ -92,7 +92,6 @@ def test_cosign_verify_before_upload():
 
 
 def test_cosign_sign_step_present():
-    data = _load()
     text = WF.read_text()
     assert "cosign sign-blob" in text, (
         "release workflow must call cosign sign-blob"

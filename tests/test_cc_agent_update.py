@@ -14,10 +14,6 @@ a non-zero exit with the original binary preserved.
 from __future__ import annotations
 
 import json
-import os
-import shutil
-from pathlib import Path
-from typing import Optional
 
 import pytest
 
