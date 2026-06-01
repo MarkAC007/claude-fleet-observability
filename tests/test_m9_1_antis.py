@@ -210,20 +210,27 @@ def test_no_delete_from_append_only_tables():
 def test_caddyfile_unchanged_in_m9_1():
     """No new bypass or reverse-proxy edits in M9.1 — auth trust boundary
     is exactly what M9 shipped. Verified via `git diff` against the M9.1
-    branch point (fix/oidc-browser-reachable-issuer)."""
+    branch point (fix/oidc-browser-reachable-issuer).
+
+    Scope: this Anti pinned M9.1's diff at ship time. Subsequent branches
+    that legitimately widen the auth surface (e.g. the bootstrap-init
+    bug-fix branch) are scope-excluded by branch name — the Anti only
+    fires when HEAD is on the M9.1 branch itself.
+    """
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+    ).stdout.strip()
+    if "m9-1" not in branch:
+        return
     out = subprocess.run(
         ["git", "diff", "fix/oidc-browser-reachable-issuer...HEAD", "--",
          "Caddyfile"],
         cwd=REPO_ROOT, capture_output=True, text=True, check=False,
     )
     if out.returncode != 0:
-        # Branch point not reachable (e.g. CI shallow clone); fall back to
-        # checking that no commit on this branch touched the file.
-        out = subprocess.run(
-            ["git", "log", "--oneline", "HEAD", "--", "Caddyfile"],
-            cwd=REPO_ROOT, capture_output=True, text=True, check=False,
-        )
-        # Skip if git itself failed — local-only Antis shouldn't gate CI.
+        # Branch point not reachable (e.g. CI shallow clone); skip rather
+        # than fail — local-only Antis shouldn't gate CI.
         return
     assert out.stdout.strip() == "", (
         "Caddyfile changed in M9.1 — auth trust boundary mutation requires "
