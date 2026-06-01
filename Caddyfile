@@ -1,0 +1,22 @@
+# claude-fleet-observability — Caddy (M1)
+#
+# Plain HTTP on :7780 — no TLS in M1 (Anti: in plan). TLS + OIDC ForwardAuth
+# land in M2. Reverse-proxies the OTLP-HTTP receiver paths to the collector
+# and answers /healthz directly so the runs_end_to_end gate has a probe.
+
+{
+    auto_https off
+    admin off
+}
+
+:7780 {
+    encode gzip
+
+    respond /healthz 200
+
+    # OTLP-HTTP receivers live on otel-collector:4318. Caddy forwards the raw
+    # protobuf/json body straight through.
+    reverse_proxy /v1/logs* otel-collector:4318
+    reverse_proxy /v1/metrics* otel-collector:4318
+    reverse_proxy /v1/traces* otel-collector:4318
+}
