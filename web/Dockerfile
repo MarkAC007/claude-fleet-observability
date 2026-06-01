@@ -46,6 +46,11 @@ COPY web/cfo_web/panels/*.py /app/cfo_web/panels/
 # serve them to reconcile-script clients.
 COPY skill-bundle/ /app/skill-bundle/
 
+# M9.1: ship the authoritative DDL alongside the app so the lifespan can apply
+# it idempotently on every startup. The compose bind-mount only fires on first
+# postgres-data-volume init; long-lived deploys never see tables added after.
+COPY postgres/init.sql /app/postgres/init.sql
+
 # Built SPA assets from the ui-build stage. The Vite config writes to
 # `../static/dist` relative to the ui/ workdir, so the absolute path in the
 # build container is /ui/static/dist (one level up from /ui).

@@ -99,6 +99,97 @@ class InMemoryMcpAllowlistStore:
         self._rows.pop(entry_id, None)
 
 
+class PgMcpAllowlistStore:
+    """psycopg-backed mcp_allowlist store. Mirrors the InMemory surface;
+    server_name is UNIQUE in init.sql so create() naturally fails on dup."""
+
+    _COLS = "id, server_name, allowed, added_at, added_by_user_id, notes"
+
+    def __init__(self, connect_factory) -> None:
+        self._connect = connect_factory
+
+    @staticmethod
+    def _row(t: tuple) -> McpAllowlistEntry:
+        return McpAllowlistEntry(
+            id=t[0], server_name=t[1], allowed=t[2], added_at=t[3],
+            added_by_user_id=t[4], notes=t[5] or "",
+        )
+
+    def create(
+        self,
+        *,
+        server_name: str,
+        allowed: bool,
+        notes: str,
+        added_by_user_id: int | None,
+    ) -> McpAllowlistEntry:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO mcp_allowlist "
+                    "(server_name, allowed, added_by_user_id, notes) "
+                    "VALUES (%s, %s, %s, %s) "
+                    "RETURNING id, added_at",
+                    (server_name, allowed, added_by_user_id, notes),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return McpAllowlistEntry(
+            id=hit[0], server_name=server_name, allowed=allowed,
+            added_at=hit[1], added_by_user_id=added_by_user_id, notes=notes,
+        )
+
+    def get(self, entry_id: int) -> McpAllowlistEntry | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, server_name, allowed, added_at, "
+                    "added_by_user_id, notes FROM mcp_allowlist WHERE id = %s",
+                    (entry_id,),
+                )
+                hit = cur.fetchone()
+        return self._row(hit) if hit else None
+
+    def list(self) -> list[McpAllowlistEntry]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, server_name, allowed, added_at, "
+                    "added_by_user_id, notes FROM mcp_allowlist "
+                    "ORDER BY server_name"
+                )
+                hits = cur.fetchall()
+        return [self._row(h) for h in hits]
+
+    def set_allowed(
+        self,
+        entry_id: int,
+        *,
+        allowed: bool,
+        actor_user_id: int | None,
+    ) -> McpAllowlistEntry:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE mcp_allowlist SET allowed = %s WHERE id = %s "
+                    "RETURNING id, server_name, allowed, added_at, "
+                    "added_by_user_id, notes",
+                    (allowed, entry_id),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return self._row(hit)
+
+    def delete(self, entry_id: int) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "DELETE FROM mcp_allowlist WHERE id = %s",
+                    (entry_id,),
+                )
+            conn.commit()
+
+
 _store: McpAllowlistStore = InMemoryMcpAllowlistStore()
 
 

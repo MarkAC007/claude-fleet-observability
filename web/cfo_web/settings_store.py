@@ -129,6 +129,184 @@ class InMemoryRedactionRulesStore:
         return updated
 
 
+class PgTelemetrySettingsStore:
+    """Single-row telemetry_settings store (id = 1 CHECK constraint)."""
+
+    def __init__(self, connect_factory) -> None:
+        self._connect = connect_factory
+
+    @staticmethod
+    def _row(t: tuple) -> TelemetrySettings:
+        return TelemetrySettings(
+            log_user_prompts=bool(t[0]),
+            log_tool_details=bool(t[1]),
+            log_tool_content=bool(t[2]),
+            otlp_endpoint=t[3],
+            otlp_protocol=t[4],
+            otlp_headers=t[5] or "",
+        )
+
+    def get(self) -> TelemetrySettings:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT log_user_prompts, log_tool_details, log_tool_content, "
+                    "otlp_endpoint, otlp_protocol, otlp_headers "
+                    "FROM telemetry_settings WHERE id = 1"
+                )
+                hit = cur.fetchone()
+                if hit is None:
+                    cur.execute(
+                        "INSERT INTO telemetry_settings (id) VALUES (1) "
+                        "ON CONFLICT (id) DO NOTHING"
+                    )
+                    conn.commit()
+                    cur.execute(
+                        "SELECT log_user_prompts, log_tool_details, log_tool_content, "
+                        "otlp_endpoint, otlp_protocol, otlp_headers "
+                        "FROM telemetry_settings WHERE id = 1"
+                    )
+                    hit = cur.fetchone()
+        return self._row(hit)
+
+    def update(
+        self,
+        new: TelemetrySettings,
+        actor_user_id: int | None,
+    ) -> TelemetrySettings:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO telemetry_settings "
+                    "(id, log_user_prompts, log_tool_details, log_tool_content, "
+                    " otlp_endpoint, otlp_protocol, otlp_headers, "
+                    " updated_at, updated_by_user_id) "
+                    "VALUES (1, %s, %s, %s, %s, %s, %s, now(), %s) "
+                    "ON CONFLICT (id) DO UPDATE SET "
+                    "  log_user_prompts = EXCLUDED.log_user_prompts, "
+                    "  log_tool_details = EXCLUDED.log_tool_details, "
+                    "  log_tool_content = EXCLUDED.log_tool_content, "
+                    "  otlp_endpoint = EXCLUDED.otlp_endpoint, "
+                    "  otlp_protocol = EXCLUDED.otlp_protocol, "
+                    "  otlp_headers = EXCLUDED.otlp_headers, "
+                    "  updated_at = now(), "
+                    "  updated_by_user_id = EXCLUDED.updated_by_user_id "
+                    "RETURNING log_user_prompts, log_tool_details, log_tool_content, "
+                    "otlp_endpoint, otlp_protocol, otlp_headers",
+                    (
+                        new.log_user_prompts, new.log_tool_details, new.log_tool_content,
+                        new.otlp_endpoint, new.otlp_protocol, new.otlp_headers,
+                        actor_user_id,
+                    ),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return self._row(hit)
+
+
+class PgRedactionRulesStore:
+    """Multi-row redaction_rules store. Closed-set surface/action enums
+    validated client-side before any SQL fires (memory:pattern: enum-dispatch
+    keeps user input out of SQL identifiers)."""
+
+    def __init__(self, connect_factory) -> None:
+        self._connect = connect_factory
+
+    @staticmethod
+    def _row(t: tuple) -> RedactionRule:
+        return RedactionRule(
+            id=t[0], surface=t[1], action=t[2], target_attr=t[3],
+            pattern=t[4], active=bool(t[5]), created_by_user_id=t[6],
+        )
+
+    def create(
+        self,
+        *,
+        surface: str,
+        action: str,
+        target_attr: str,
+        pattern: str | None,
+        created_by_user_id: int | None,
+    ) -> RedactionRule:
+        if surface not in ALLOWED_SURFACES:
+            raise ValueError(
+                f"unknown surface: {surface!r} (allowed: {sorted(ALLOWED_SURFACES)})"
+            )
+        if action not in ALLOWED_ACTIONS:
+            raise ValueError(
+                f"unknown action: {action!r} (allowed: {sorted(ALLOWED_ACTIONS)})"
+            )
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO redaction_rules "
+                    "(surface, action, target_attr, pattern, active, created_by_user_id) "
+                    "VALUES (%s, %s, %s, %s, TRUE, %s) "
+                    "RETURNING id",
+                    (surface, action, target_attr, pattern, created_by_user_id),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return RedactionRule(
+            id=hit[0], surface=surface, action=action,
+            target_attr=target_attr, pattern=pattern, active=True,
+            created_by_user_id=created_by_user_id,
+        )
+
+    def list_active(self) -> list[RedactionRule]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, surface, action, target_attr, pattern, "
+                    "active, created_by_user_id "
+                    "FROM redaction_rules WHERE active = TRUE ORDER BY id"
+                )
+                hits = cur.fetchall()
+        return [self._row(h) for h in hits]
+
+    def list_all(self) -> list[RedactionRule]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, surface, action, target_attr, pattern, "
+                    "active, created_by_user_id "
+                    "FROM redaction_rules ORDER BY id"
+                )
+                hits = cur.fetchall()
+        return [self._row(h) for h in hits]
+
+    def get(self, rule_id: int) -> RedactionRule | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, surface, action, target_attr, pattern, "
+                    "active, created_by_user_id "
+                    "FROM redaction_rules WHERE id = %s",
+                    (rule_id,),
+                )
+                hit = cur.fetchone()
+        return self._row(hit) if hit else None
+
+    def deactivate(
+        self,
+        rule_id: int,
+        actor_user_id: int | None,
+    ) -> RedactionRule:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE redaction_rules SET active = FALSE WHERE id = %s "
+                    "RETURNING id, surface, action, target_attr, pattern, "
+                    "active, created_by_user_id",
+                    (rule_id,),
+                )
+                hit = cur.fetchone()
+                if hit is None:
+                    raise KeyError(f"redaction_rule id={rule_id} not found")
+            conn.commit()
+        return self._row(hit)
+
+
 _TELEMETRY_STORE: TelemetrySettingsStore | None = None
 _REDACTION_STORE: RedactionRulesStore | None = None
 

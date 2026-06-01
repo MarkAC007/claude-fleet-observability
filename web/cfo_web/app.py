@@ -30,21 +30,38 @@ from pathlib import Path
 
 from cfo_web.admin import router as admin_router
 from cfo_web.agent_api import router as agent_router
+from cfo_web.agent_release_store import PgAgentReleaseStore, set_agent_release_store
+from cfo_web.agent_tokens import PgAgentTokenStore, set_agent_token_store
 from cfo_web.audit_log import PgAuditLogStore, set_audit_log_store
 from cfo_web.audit_log_api import router as audit_log_router
 from cfo_web.users_api import router as users_router
 from cfo_web.brand import resolve_brand
-from cfo_web.brand_store import get_brand_store
+from cfo_web.brand_store import PostgresBrandStore, get_brand_store, set_brand_store
 from cfo_web.local_auth import (
+    PgLocalStore,
     get_local_store,
     seed_bootstrap_admin,
+    set_local_store,
     verify_password,
 )
 from cfo_web.oidc import fetch_discovery, load_config, make_pkce_pair, make_state_token
+from cfo_web.mcp_allowlist_store import PgMcpAllowlistStore, set_mcp_allowlist_store
 from cfo_web.mcp_api import router as mcp_router
+from cfo_web.settings_store import (
+    PgRedactionRulesStore,
+    PgTelemetrySettingsStore,
+    set_redaction_rules_store,
+    set_telemetry_settings_store,
+)
 from cfo_web.skill_bundle import load_bundle
 from cfo_web.skills import router as skills_router, seed_bundle
-from cfo_web.skills_store import get_skills_store
+from cfo_web.skills_store import (
+    PgSkillOptinsStore,
+    PgSkillsRegistryStore,
+    get_skills_store,
+    set_optins_store,
+    set_skills_store,
+)
 from cfo_web.panels.filter_options import filter_options
 from cfo_web.panels.hooks import hooks_activity
 from cfo_web.panels.productivity import productivity
@@ -53,7 +70,7 @@ from cfo_web.panels.summary import summary as summary_panel
 from cfo_web.panels.tools import edit_acceptance, latency
 from cfo_web.panels.usage_tokens import usage_tokens
 from cfo_web.scope import AuthCtx
-from cfo_web.users import get_user_store, upsert_from_claims
+from cfo_web.users import PgUserStore, get_user_store, set_user_store, upsert_from_claims
 from cfo_web.wiring import panel_dependencies
 
 
@@ -86,19 +103,60 @@ def _pg_connect_factory():
     return factory
 
 
+_INIT_SQL_PATH = Path(__file__).resolve().parent.parent.parent / "postgres" / "init.sql"
+
+
+def _apply_schema_idempotent(factory) -> None:
+    """Apply postgres/init.sql against the live DB on startup.
+
+    The bind-mount entrypoint in compose only fires on first volume init —
+    any table added AFTER first init (M2 local_accounts, M4 telemetry_settings,
+    M6 cc_agent_claim_codes / agent_release_config, etc.) is missing from
+    long-lived deploys. The DDL uses CREATE IF NOT EXISTS everywhere, so this
+    is safe to run on every startup. Self-healing schema; no migration tool.
+    """
+    candidates = [
+        _INIT_SQL_PATH,
+        Path("/app/postgres/init.sql"),
+        Path(__file__).resolve().parent.parent / "postgres" / "init.sql",
+    ]
+    sql_path = next((p for p in candidates if p.is_file()), None)
+    if sql_path is None:
+        return
+    sql = sql_path.read_text()
+    with factory() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql)
+        conn.commit()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # M9.1: when CFO_DB_DSN is set, swap every store to its Pg* impl BEFORE
+    # bootstrap seeding runs. Otherwise seeding writes the bootstrap admin
+    # row into the InMemory store and the first OIDC login FK-violates against
+    # the empty Pg users table (the M9 retro symptom). With no DSN every store
+    # stays InMemory; the unit-test path is byte-identical to pre-M9.1.
+    if os.environ.get("CFO_DB_DSN"):
+        factory = _pg_connect_factory()
+        _apply_schema_idempotent(factory)
+        set_user_store(PgUserStore(factory))
+        set_audit_log_store(PgAuditLogStore(factory))
+        set_brand_store(PostgresBrandStore(factory))
+        set_skills_store(PgSkillsRegistryStore(factory))
+        set_optins_store(PgSkillOptinsStore(factory))
+        set_mcp_allowlist_store(PgMcpAllowlistStore(factory))
+        set_agent_token_store(PgAgentTokenStore(factory))
+        set_agent_release_store(PgAgentReleaseStore(factory))
+        set_local_store(PgLocalStore(factory))
+        set_telemetry_settings_store(PgTelemetrySettingsStore(factory))
+        set_redaction_rules_store(PgRedactionRulesStore(factory))
+
     # Idempotent bootstrap. No-op when CFO_BOOTSTRAP_ADMIN_* env vars are unset.
     seed_bootstrap_admin(get_user_store(), get_local_store())
     # Idempotent: load_bundle returns [] when manifest.yaml is absent (dev
     # without a built skill-bundle), seed_bundle preserves admin lifecycle.
     seed_bundle(get_skills_store(), load_bundle(SKILL_BUNDLE_ROOT))
-    # M8: wire PgAuditLogStore when CFO_DB_DSN is set. Every existing call
-    # site (admin.py / mcp_api.py / skills.py / agent_api.py) uses
-    # get_audit_log_store().append(...) and starts writing to Postgres
-    # transparently. With no DSN the InMemory store stays (test path).
-    if os.environ.get("CFO_DB_DSN"):
-        set_audit_log_store(PgAuditLogStore(_pg_connect_factory()))
     yield
 
 

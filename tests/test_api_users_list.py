@@ -61,3 +61,34 @@ def test_role_column_present(seeded_users):
     body = r.json()
     roles = sorted(row["role"] for row in body["rows"])
     assert roles == ["admin", "member", "viewer"]
+
+
+def test_list_uses_typed_method_not_rows_attr():
+    """M9.1 step 2 — handler must call store.list_users() and never reach
+    into store._rows. Replaces the M8 escape-hatch flagged by codex review."""
+    from unittest.mock import MagicMock
+
+    from cfo_web.users import UserRow
+
+    canned = [
+        UserRow(id=1, oidc_subject="admin", email="a@x", display_name="Admin", role="admin"),
+        UserRow(id=2, oidc_subject="bob", email="b@x", display_name="Bob", role="member"),
+    ]
+    fake = MagicMock()
+    fake.list_users.return_value = canned
+    # Anti-rows: any test access to ._rows raises explicitly.
+    type(fake)._rows = property(lambda self: (_ for _ in ()).throw(AttributeError("handler must not touch _rows")))
+
+    users_mod.set_user_store(fake)
+    try:
+        headers = {"x-auth-role": "admin", "x-auth-user-id": "1"}
+        with TestClient(app) as c:
+            r = c.get("/api/users", headers=headers)
+    finally:
+        users_mod.set_user_store(InMemoryUserStore())
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 2
+    assert [row["id"] for row in body["rows"]] == [1, 2]
+    fake.list_users.assert_called_once_with()

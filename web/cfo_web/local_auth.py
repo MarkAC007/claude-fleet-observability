@@ -59,6 +59,57 @@ class InMemoryLocalStore:
         self._next_id = 1
 
 
+class PgLocalStore:
+    """psycopg-backed local-accounts store. Matches InMemoryLocalStore's
+    surface; the bcrypt hash is stored verbatim — `insert` never re-hashes."""
+
+    def __init__(self, connect_factory) -> None:
+        self._connect = connect_factory
+
+    def find_by_email_normalized(self, email_norm: str) -> LocalAccount | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, email, email_normalized, password_hash, user_id "
+                    "FROM local_accounts WHERE email_normalized = %s",
+                    (email_norm,),
+                )
+                hit = cur.fetchone()
+        if hit is None:
+            return None
+        return LocalAccount(
+            id=hit[0], email=hit[1], email_normalized=hit[2],
+            password_hash=hit[3], user_id=hit[4],
+        )
+
+    def insert(self, **fields: Any) -> LocalAccount:
+        email = fields["email"]
+        email_normalized = fields["email_normalized"]
+        password_hash = fields["password_hash"]
+        user_id = fields["user_id"]
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO local_accounts "
+                    "(email, email_normalized, password_hash, user_id) "
+                    "VALUES (%s, %s, %s, %s) RETURNING id",
+                    (email, email_normalized, password_hash, user_id),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return LocalAccount(
+            id=hit[0], email=email, email_normalized=email_normalized,
+            password_hash=password_hash, user_id=user_id,
+        )
+
+    def count(self) -> int:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM local_accounts")
+                hit = cur.fetchone()
+        return int(hit[0]) if hit else 0
+
+
 _STORE: LocalStore | None = None
 
 

@@ -31,12 +31,30 @@ def _run_lifespan(monkeypatch):
     return asyncio.run(go())
 
 
+class _StubConn:
+    def cursor(self):
+        return _StubCur()
+    def commit(self): pass
+    def close(self): pass
+    def __enter__(self): return self
+    def __exit__(self, *_a): return False
+
+
+class _StubCur:
+    def execute(self, *_a, **_kw): pass
+    def fetchone(self): return None
+    def fetchall(self): return []
+    def __enter__(self): return self
+    def __exit__(self, *_a): return False
+
+
 def test_lifespan_wires_pg_store_when_dsn_set(monkeypatch):
     monkeypatch.setenv("CFO_DB_DSN", "postgresql://u@h/db")
-    # Stub psycopg.connect so we never touch a real DB.
-    fake_psycopg = type("M", (), {})()
-    fake_psycopg.connect = lambda *a, **kw: object()
-    monkeypatch.setitem(__import__("sys").modules, "psycopg", fake_psycopg)
+    # M9.1: the lifespan now invokes _apply_schema_idempotent which needs
+    # the stub connection to support the context-manager protocol. Use a
+    # proper stub conn instead of bare object().
+    import psycopg as real_psycopg
+    monkeypatch.setattr(real_psycopg, "connect", lambda *a, **kw: _StubConn())
     # Stub seed_bootstrap_admin and seed_bundle so lifespan side-effects
     # don't trip on missing DB or skill-bundle.
     with patch("cfo_web.app.seed_bootstrap_admin"), \

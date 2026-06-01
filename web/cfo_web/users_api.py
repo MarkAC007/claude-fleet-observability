@@ -60,15 +60,7 @@ def _row_to_dict(r) -> dict:
 def list_users(request: Request) -> dict:
     _require_admin(request)
     store = get_user_store()
-    # `_rows.values()` is private; for the InMemoryUserStore it's a dict;
-    # PgUserStore can implement list_all() later. For now this admin-only
-    # list is bounded by the user count, which is small (≤500 per DESIGN
-    # §12). Fall back to iterating ids when the store has a `_rows` attr.
-    rows: list[dict] = []
-    if hasattr(store, "_rows"):
-        for row in store._rows.values():  # type: ignore[attr-defined]
-            rows.append(_row_to_dict(row))
-    rows.sort(key=lambda d: d["id"])
+    rows = [_row_to_dict(r) for r in store.list_users()]
     return {"rows": rows[:500], "total": len(rows)}
 
 

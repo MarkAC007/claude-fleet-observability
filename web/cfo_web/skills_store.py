@@ -331,6 +331,288 @@ class InMemorySkillOptinsStore:
         return sorted(name for uid, name in self._rows if uid == user_id)
 
 
+# ---------- psycopg-backed impls (M9.1) -------------------------------------
+
+
+_SKILL_COLS = (
+    "id, name, version, status, source, requirement, owner_user_id, "
+    "description, manifest_json, signature, created_at, submitted_at, "
+    "approved_at, approved_by_user_id, rejected_at, rejected_by_user_id, "
+    "rejection_reason, deprecated_at, deprecated_by_user_id"
+)
+
+
+def _skill_from_tuple(t: tuple) -> Skill:
+    return Skill(
+        id=t[0], name=t[1], version=t[2], status=t[3], source=t[4],
+        requirement=t[5], owner_user_id=t[6], description=t[7],
+        manifest_json=t[8] if t[8] is not None else {},
+        signature=t[9], created_at=t[10], submitted_at=t[11],
+        approved_at=t[12], approved_by_user_id=t[13],
+        rejected_at=t[14], rejected_by_user_id=t[15],
+        rejection_reason=t[16], deprecated_at=t[17],
+        deprecated_by_user_id=t[18],
+    )
+
+
+class PgSkillsRegistryStore:
+    def __init__(self, connect_factory: Any) -> None:
+        self._connect = connect_factory
+
+    def _check(self, cur_status: str, next_status: str) -> None:
+        if next_status not in _LEGAL_TRANSITIONS[cur_status]:
+            raise ValueError(f"illegal transition {cur_status}->{next_status}")
+
+    def create_draft(
+        self,
+        *,
+        name: str,
+        version: str,
+        requirement: str,
+        owner_user_id: int | None,
+        description: str,
+        manifest_json: dict,
+    ) -> Skill:
+        import json as _json
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO skills_registry "
+                    "(name, version, status, source, requirement, owner_user_id, "
+                    " description, manifest_json) "
+                    "VALUES (%s, %s, 'draft', 'uploaded', %s, %s, %s, %s::jsonb) "
+                    "RETURNING id, created_at",
+                    (name, version, requirement, owner_user_id, description,
+                     _json.dumps(manifest_json)),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return Skill(
+            id=hit[0], name=name, version=version, status="draft",
+            source="uploaded", requirement=requirement,
+            owner_user_id=owner_user_id, description=description,
+            manifest_json=manifest_json, signature=None,
+            created_at=hit[1], submitted_at=None, approved_at=None,
+            approved_by_user_id=None, rejected_at=None,
+            rejected_by_user_id=None, rejection_reason=None,
+            deprecated_at=None, deprecated_by_user_id=None,
+        )
+
+    def upsert_bundled(
+        self,
+        *,
+        name: str,
+        version: str,
+        requirement: str,
+        description: str,
+        manifest_json: dict,
+    ) -> Skill:
+        """Idempotent bundle-seed path. ON CONFLICT (name, version) refreshes
+        content-fingerprint columns only; lifecycle columns (approved_at,
+        deprecated_at, *_by_user_id) are preserved across re-seeds. Mirrors the
+        memory:pattern 'idempotent-seed' Anti from M5."""
+        import json as _json
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO skills_registry "
+                    "(name, version, status, source, requirement, owner_user_id, "
+                    " description, manifest_json, approved_at) "
+                    "VALUES (%s, %s, 'approved', 'bundled', %s, NULL, %s, %s::jsonb, now()) "
+                    "ON CONFLICT (name, version) DO UPDATE SET "
+                    "  requirement = EXCLUDED.requirement, "
+                    "  description = EXCLUDED.description, "
+                    "  manifest_json = EXCLUDED.manifest_json "
+                    "RETURNING " + _SKILL_COLS,
+                    (name, version, requirement, description,
+                     _json.dumps(manifest_json)),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return _skill_from_tuple(hit)
+
+    def get(self, skill_id: int) -> Skill | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT " + _SKILL_COLS + " FROM skills_registry WHERE id = %s",
+                    (skill_id,),
+                )
+                hit = cur.fetchone()
+        return _skill_from_tuple(hit) if hit else None
+
+    def get_by_name_version(self, name: str, version: str) -> Skill | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT " + _SKILL_COLS + " FROM skills_registry "
+                    "WHERE name = %s AND version = %s",
+                    (name, version),
+                )
+                hit = cur.fetchone()
+        return _skill_from_tuple(hit) if hit else None
+
+    def list(
+        self,
+        *,
+        status: str | None = None,
+        requirement: str | None = None,
+    ) -> list[Skill]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if status is not None:
+            clauses.append("status = %s")
+            params.append(status)
+        if requirement is not None:
+            clauses.append("requirement = %s")
+            params.append(requirement)
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        sql = (
+            "SELECT " + _SKILL_COLS + " FROM skills_registry "
+            + where + " ORDER BY name, version"
+        )
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, tuple(params))
+                hits = cur.fetchall()
+        return [_skill_from_tuple(h) for h in hits]
+
+    def latest_approved(self, name: str) -> Skill | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT " + _SKILL_COLS + " FROM skills_registry "
+                    "WHERE name = %s AND status = 'approved' "
+                    "ORDER BY string_to_array(version, '.')::int[] DESC "
+                    "LIMIT 1",
+                    (name,),
+                )
+                hits = cur.fetchall()
+        return _skill_from_tuple(hits[0]) if hits else None
+
+    def _transition(
+        self,
+        skill_id: int,
+        target_status: str,
+        set_fragments: list[str],
+        params: list[Any],
+    ) -> Skill:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT status FROM skills_registry WHERE id = %s",
+                    (skill_id,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    raise KeyError(skill_id)
+                self._check(row[0], target_status)
+                sql = (
+                    "UPDATE skills_registry SET " + ", ".join(set_fragments)
+                    + " WHERE id = %s RETURNING " + _SKILL_COLS
+                )
+                cur.execute(sql, tuple(params + [skill_id]))
+                hit = cur.fetchone()
+            conn.commit()
+        return _skill_from_tuple(hit)
+
+    def submit(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
+        return self._transition(
+            skill_id, "review",
+            ["status = 'review'", "submitted_at = now()"],
+            [],
+        )
+
+    def approve(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
+        return self._transition(
+            skill_id, "approved",
+            [
+                "status = 'approved'",
+                "approved_at = now()",
+                "approved_by_user_id = %s",
+            ],
+            [actor_user_id],
+        )
+
+    def reject(
+        self,
+        skill_id: int,
+        *,
+        actor_user_id: int | None,
+        reason: str,
+    ) -> Skill:
+        return self._transition(
+            skill_id, "rejected",
+            [
+                "status = 'rejected'",
+                "rejected_at = now()",
+                "rejected_by_user_id = %s",
+                "rejection_reason = %s",
+            ],
+            [actor_user_id, reason],
+        )
+
+    def revise(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
+        return self._transition(
+            skill_id, "draft",
+            [
+                "status = 'draft'",
+                "rejection_reason = NULL",
+                "rejected_at = NULL",
+                "rejected_by_user_id = NULL",
+            ],
+            [],
+        )
+
+    def deprecate(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
+        return self._transition(
+            skill_id, "deprecated",
+            [
+                "status = 'deprecated'",
+                "deprecated_at = now()",
+                "deprecated_by_user_id = %s",
+            ],
+            [actor_user_id],
+        )
+
+
+class PgSkillOptinsStore:
+    def __init__(self, connect_factory: Any) -> None:
+        self._connect = connect_factory
+
+    def optin(self, *, user_id: int, skill_name: str) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO skill_optins (user_id, skill_name) "
+                    "VALUES (%s, %s) "
+                    "ON CONFLICT (user_id, skill_name) DO NOTHING",
+                    (user_id, skill_name),
+                )
+            conn.commit()
+
+    def optout(self, *, user_id: int, skill_name: str) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "DELETE FROM skill_optins "
+                    "WHERE user_id = %s AND skill_name = %s",
+                    (user_id, skill_name),
+                )
+            conn.commit()
+
+    def list_for_user(self, user_id: int) -> list[str]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT skill_name FROM skill_optins "
+                    "WHERE user_id = %s ORDER BY skill_name",
+                    (user_id,),
+                )
+                hits = cur.fetchall()
+        return [h[0] for h in hits]
+
+
 # ---------- module-level singletons (M2 wiring pattern) ---------------------
 
 

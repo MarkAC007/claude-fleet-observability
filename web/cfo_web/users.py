@@ -38,6 +38,7 @@ class UserStore(Protocol):
     def insert(self, **fields: Any) -> UserRow: ...
     def update_role(self, user_id: int, role: str) -> None: ...
     def update_last_seen(self, user_id: int) -> None: ...
+    def list_users(self) -> list[UserRow]: ...
 
 
 class InMemoryUserStore:
@@ -79,6 +80,9 @@ class InMemoryUserStore:
     def update_last_seen(self, user_id: int) -> None:
         # The InMemory store doesn't track timestamps in M2.
         pass
+
+    def list_users(self) -> list[UserRow]:
+        return sorted(self._rows.values(), key=lambda r: r.id)
 
     def clear(self) -> None:
         self._rows.clear()
@@ -148,6 +152,136 @@ def _nested(d: dict[str, Any], *keys: str) -> Any:
             return None
         cur = cur[k]
     return cur
+
+
+class PgUserStore:
+    """psycopg-backed UserStore. `connect_factory` returns a context manager
+    yielding a psycopg connection (same shape as M7 BrandStore / M8 audit)."""
+
+    def __init__(self, connect_factory: Any) -> None:
+        self._connect = connect_factory
+
+    def _row_from_tuple(self, t: tuple) -> UserRow:
+        return UserRow(
+            id=t[0],
+            oidc_subject=t[1],
+            account_uuid=t[2],
+            enduser_id=t[3],
+            email=t[4],
+            email_normalized=t[5],
+            display_name=t[6],
+            role=t[7],
+        )
+
+    def find_by_subject(self, sub: str) -> UserRow | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
+                    "email_normalized, display_name, role FROM users "
+                    "WHERE oidc_subject = %s",
+                    (sub,),
+                )
+                hit = cur.fetchone()
+        return self._row_from_tuple(hit) if hit else None
+
+    def find_by_account_uuid(self, account_uuid: str) -> UserRow | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
+                    "email_normalized, display_name, role FROM users "
+                    "WHERE account_uuid = %s",
+                    (account_uuid,),
+                )
+                hit = cur.fetchone()
+        return self._row_from_tuple(hit) if hit else None
+
+    def find_by_enduser_id(self, enduser_id: str) -> UserRow | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
+                    "email_normalized, display_name, role FROM users "
+                    "WHERE enduser_id = %s",
+                    (enduser_id,),
+                )
+                hit = cur.fetchone()
+        return self._row_from_tuple(hit) if hit else None
+
+    def get(self, user_id: int) -> UserRow | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
+                    "email_normalized, display_name, role FROM users "
+                    "WHERE id = %s",
+                    (user_id,),
+                )
+                hit = cur.fetchone()
+        return self._row_from_tuple(hit) if hit else None
+
+    def insert(self, **fields: Any) -> UserRow:
+        oidc_subject = fields.get("oidc_subject")
+        account_uuid = fields.get("account_uuid")
+        enduser_id = fields.get("enduser_id")
+        email = fields.get("email")
+        email_normalized = fields.get("email_normalized")
+        display_name = fields.get("display_name")
+        role = fields.get("role", "member")
+
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO users "
+                    "(oidc_subject, account_uuid, enduser_id, email, "
+                    " email_normalized, display_name, role) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+                    "RETURNING id",
+                    (oidc_subject, account_uuid, enduser_id, email,
+                     email_normalized, display_name, role),
+                )
+                hit = cur.fetchone()
+            conn.commit()
+        return UserRow(
+            id=hit[0],
+            oidc_subject=oidc_subject,
+            account_uuid=account_uuid,
+            enduser_id=enduser_id,
+            email=email,
+            email_normalized=email_normalized,
+            display_name=display_name,
+            role=role,
+        )
+
+    def update_role(self, user_id: int, role: str) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE users SET role = %s WHERE id = %s",
+                    (role, user_id),
+                )
+            conn.commit()
+
+    def update_last_seen(self, user_id: int) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE users SET last_seen_at = now() WHERE id = %s",
+                    (user_id,),
+                )
+            conn.commit()
+
+    def list_users(self) -> list[UserRow]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
+                    "email_normalized, display_name, role FROM users "
+                    "ORDER BY id ASC LIMIT 500"
+                )
+                hits = cur.fetchall()
+        return [self._row_from_tuple(h) for h in hits]
 
 
 # Module-level store. `cfo_web.app` reads this lazily; tests swap it.
