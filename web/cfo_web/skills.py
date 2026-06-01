@@ -13,8 +13,9 @@ audit_log pattern (before/after JSON) is identical.
 
 from __future__ import annotations
 
+import os
 from dataclasses import asdict, is_dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
 from fastapi import APIRouter, Body, HTTPException, Request
@@ -28,6 +29,7 @@ from cfo_web.skills_store import (
     get_optins_store,
     get_skills_store,
 )
+from cfo_web.users import UserRow, get_user_store
 
 
 _ALLOWED_REQUIREMENT = frozenset({"mandatory", "recommended"})
@@ -288,3 +290,136 @@ def optout(request: Request, name: str) -> dict:
     store = get_optins_store()
     store.optout(user_id=uid, skill_name=name)
     return {"opted_in": store.list_for_user(uid)}
+
+
+# ---------- manifest + content (bearer-auth) -------------------------------
+
+
+DEFAULT_GRACE_DAYS = 7
+
+
+def _grace_days() -> int:
+    raw = os.environ.get("CFO_SKILL_GRACE_DAYS")
+    if raw is None:
+        return DEFAULT_GRACE_DAYS
+    try:
+        return int(raw)
+    except ValueError:
+        return DEFAULT_GRACE_DAYS
+
+
+def _require_agent_bearer(request: Request) -> None:
+    token = os.environ.get("CFO_AGENT_TOKEN")
+    if not token:
+        # If no token is configured server-side, the endpoint stays closed.
+        raise HTTPException(401, detail="agent token not configured")
+    auth = request.headers.get("authorization", "")
+    expected = f"Bearer {token}"
+    if auth != expected:
+        raise HTTPException(401, detail="invalid agent token")
+
+
+def _resolve_user_from_query(
+    account_uuid: str | None,
+    enduser_id: str | None,
+) -> UserRow | None:
+    if not account_uuid and not enduser_id:
+        raise HTTPException(400, detail="provide account_uuid or enduser_id")
+    if account_uuid and enduser_id:
+        raise HTTPException(400, detail="exactly one of account_uuid / enduser_id")
+    store = get_user_store()
+    if account_uuid:
+        return store.find_by_account_uuid(account_uuid)
+    return store.find_by_enduser_id(enduser_id) if enduser_id else None
+
+
+def _build_manifest_entry(
+    skill: Skill,
+    *,
+    deprecated: bool,
+) -> dict:
+    files = []
+    for f in skill.manifest_json.get("files", []) or []:
+        path = f["path"]
+        files.append({
+            "path": path,
+            "sha256": f.get("sha256", ""),
+            "size_bytes": f.get("size_bytes", 0),
+            "url": f"/api/skills/content/{skill.name}/{skill.version}/{path}",
+        })
+    return {
+        "name": skill.name,
+        "version": skill.version,
+        "requirement": skill.requirement,
+        "deprecated": deprecated,
+        "files": files,
+    }
+
+
+def _is_past_grace(skill: Skill, grace_days: int) -> bool:
+    if skill.deprecated_at is None:
+        return False
+    if grace_days <= 0:
+        return True
+    deadline = skill.deprecated_at + timedelta(days=grace_days)
+    return datetime.now(timezone.utc) >= deadline
+
+
+@router.get("/manifest")
+def manifest(
+    request: Request,
+    account_uuid: str | None = None,
+    enduser_id: str | None = None,
+) -> dict:
+    _require_agent_bearer(request)
+    user = _resolve_user_from_query(account_uuid, enduser_id)
+
+    grace = _grace_days()
+    store = get_skills_store()
+
+    # Mandatory: every approved mandatory skill at latest version.
+    mandatory_names: set[str] = set()
+    for s in store.list(status="approved", requirement="mandatory"):
+        mandatory_names.add(s.name)
+    for s in store.list(status="deprecated", requirement="mandatory"):
+        if not _is_past_grace(s, grace):
+            mandatory_names.add(s.name)
+
+    # Recommended: only those the resolved user has opted in to.
+    opted_in_names: set[str] = set()
+    if user is not None:
+        opted_in_names = set(get_optins_store().list_for_user(user.id))
+
+    out_entries: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+
+    for name in sorted(mandatory_names | opted_in_names):
+        candidates = [s for s in store.list() if s.name == name]
+        # Pick best: latest approved; else latest deprecated still in grace.
+        approved = [s for s in candidates if s.status == "approved"]
+        if approved:
+            pick = max(approved, key=lambda s: s.version)
+            deprecated_flag = False
+        else:
+            in_grace = [
+                s for s in candidates
+                if s.status == "deprecated" and not _is_past_grace(s, grace)
+            ]
+            if not in_grace:
+                continue
+            pick = max(in_grace, key=lambda s: s.version)
+            deprecated_flag = True
+        key = (pick.name, pick.version)
+        if key in seen:
+            continue
+        seen.add(key)
+        # Recommended-only filter: a user must have opted in.
+        if pick.requirement == "recommended" and pick.name not in opted_in_names:
+            continue
+        out_entries.append(_build_manifest_entry(pick, deprecated=deprecated_flag))
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "grace_days": grace,
+        "skills": out_entries,
+    }
