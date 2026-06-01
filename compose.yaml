@@ -11,13 +11,19 @@ services:
     image: otel/opentelemetry-collector-contrib:0.123.0
     container_name: cfo-otel-collector
     restart: unless-stopped
-    command: ["--config=/etc/otelcol/config.yaml"]
+    # M4: second --config layers the dashboard-generated redaction overlay
+    # on top of the M1 base config. Operator restarts this service to apply
+    # rule changes (DESIGN §9 "apply it on stack reload").
+    command:
+      - --config=/etc/otelcol/config.yaml
+      - --config=/etc/otelcol/redaction-overlay.yaml
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-cfo}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cfo}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-cfo}
     volumes:
       - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+      - ./otel-collector/redaction-overlay.yaml:/etc/otelcol/redaction-overlay.yaml
     # OTLP receivers + Prometheus exporter are reached via the docker-compose
     # network from prometheus and caddy; not exposed on the host directly in M1.
     expose:
@@ -124,6 +130,11 @@ services:
       CFO_BOOTSTRAP_ADMIN_PASSWORD: ${CFO_BOOTSTRAP_ADMIN_PASSWORD:-}
       # Postgres DSN
       CFO_DB_DSN: ${CFO_DB_DSN:-postgresql://cfo:cfo@postgres:5432/cfo}
+      # M4: where POST /api/admin/redaction/apply writes the rendered overlay.
+      # Same in-container path the collector reads from its second --config.
+      CFO_REDACTION_OVERLAY_PATH: /etc/otelcol/redaction-overlay.yaml
+    volumes:
+      - ./otel-collector/redaction-overlay.yaml:/etc/otelcol/redaction-overlay.yaml
     expose:
       - "8000"
     depends_on:
