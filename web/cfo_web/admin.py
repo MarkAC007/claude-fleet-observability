@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from cfo_web.audit_log import get_audit_log_store
 from cfo_web.cowork_config import render as render_cowork_config
 from cfo_web.managed_settings import OS_PATHS, generate, render_install_script
+from cfo_web.redaction_render import render as render_redaction_overlay
 from cfo_web.settings_store import (
     ALLOWED_ACTIONS,
     ALLOWED_SURFACES,
@@ -196,6 +197,14 @@ def create_redaction_rule(
         after_json=body,
     )
     return body
+
+
+@router.get("/redaction/preview")
+def redaction_preview(request: Request) -> Response:
+    _require_admin(request)
+    rules = get_redaction_rules_store().list_active()
+    text = render_redaction_overlay(rules)
+    return Response(content=text, media_type="application/yaml")
 
 
 @router.delete("/redaction/rules/{rule_id}", status_code=204)
