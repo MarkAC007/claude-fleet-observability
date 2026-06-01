@@ -30,6 +30,7 @@ from pathlib import Path
 
 from cfo_web.admin import router as admin_router
 from cfo_web.agent_api import router as agent_router
+from cfo_web.audit_log import PgAuditLogStore, set_audit_log_store
 from cfo_web.brand import resolve_brand
 from cfo_web.brand_store import get_brand_store
 from cfo_web.local_auth import (
@@ -69,6 +70,20 @@ SESSION_MAX_AGE = 60 * 60 * 12  # 12h
 SKILL_BUNDLE_ROOT = Path(os.environ.get("CFO_SKILL_BUNDLE_ROOT", "/app/skill-bundle"))
 
 
+def _pg_connect_factory():
+    """Yields a psycopg connection bound to CFO_DB_DSN. Caller-side
+    `with factory() as conn:` mirrors PostgresBrandStore's contract."""
+    from contextlib import contextmanager
+
+    @contextmanager
+    def factory():
+        import psycopg
+        with psycopg.connect(os.environ["CFO_DB_DSN"]) as conn:
+            yield conn
+
+    return factory
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Idempotent bootstrap. No-op when CFO_BOOTSTRAP_ADMIN_* env vars are unset.
@@ -76,6 +91,12 @@ async def lifespan(_app: FastAPI):
     # Idempotent: load_bundle returns [] when manifest.yaml is absent (dev
     # without a built skill-bundle), seed_bundle preserves admin lifecycle.
     seed_bundle(get_skills_store(), load_bundle(SKILL_BUNDLE_ROOT))
+    # M8: wire PgAuditLogStore when CFO_DB_DSN is set. Every existing call
+    # site (admin.py / mcp_api.py / skills.py / agent_api.py) uses
+    # get_audit_log_store().append(...) and starts writing to Postgres
+    # transparently. With no DSN the InMemory store stays (test path).
+    if os.environ.get("CFO_DB_DSN"):
+        set_audit_log_store(PgAuditLogStore(_pg_connect_factory()))
     yield
 
 
