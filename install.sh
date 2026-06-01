@@ -258,6 +258,44 @@ cmd_bootstrap_admin() {
     exit 6
 }
 
+# -------- print-strings subcommand --------
+
+cmd_print_strings() {
+    local base="${CFO_API_BASE:-http://localhost:${HOST_PORT}}"
+    local otlp="${CFO_OTLP_ENDPOINT:-http://localhost:4318}"
+
+    # Build the auth header tail if the operator has supplied a session.
+    local auth_args=()
+    if [ -n "${CFO_ADMIN_BEARER:-}" ]; then
+        auth_args=(-H "Authorization: Bearer ${CFO_ADMIN_BEARER}")
+    elif [ -n "${CFO_ADMIN_COOKIE:-}" ]; then
+        auth_args=(-H "Cookie: ${CFO_ADMIN_COOKIE}")
+    fi
+
+    printf '\n--- OTLP endpoint ---\n%s\n' "$otlp"
+
+    local os blob
+    for os in linux macos windows; do
+        printf '\n--- managed-settings (%s) ---\n' "$os"
+        if ! blob="$(curl -fsS --max-time 10 "${auth_args[@]}" \
+            "${base}/api/admin/managed-settings/download?os=${os}")"; then
+            printf 'install.sh: failed to fetch managed-settings (%s) from %s\n' \
+                "$os" "$base" >&2
+            return 7
+        fi
+        printf '%s\n' "$blob"
+    done
+
+    printf '\n--- Cowork config ---\n'
+    if ! blob="$(curl -fsS --max-time 10 "${auth_args[@]}" \
+        "${base}/api/admin/cowork-config")"; then
+        printf 'install.sh: failed to fetch cowork-config from %s\n' \
+            "$base" >&2
+        return 7
+    fi
+    printf '%s\n' "$blob"
+}
+
 # -------- subcommand dispatch --------
 main() {
     if [ "$#" -eq 0 ]; then
@@ -275,6 +313,10 @@ main() {
         bootstrap-admin)
             shift
             cmd_bootstrap_admin "$@"
+            ;;
+        print-strings)
+            shift
+            cmd_print_strings "$@"
             ;;
         --help|-h|help)
             cat <<'USAGE'
