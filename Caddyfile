@@ -75,9 +75,11 @@
         reverse_proxy web:8000
     }
     # M9: /api/admin/bootstrap is the first-run admin mint surface (M9 step 4).
-    # It is gated by CFO_FIRST_RUN + the one-time code; OIDC ForwardAuth would
-    # 401 every install.sh call (the operator has no session yet).
-    handle /api/admin/bootstrap {
+    # PR #21 follow-up: widened to /api/admin/bootstrap* so the new server-side
+    # mint endpoint /api/admin/bootstrap/init also bypasses forward_auth.
+    # Both are gated by CFO_FIRST_RUN + the one-time code; OIDC ForwardAuth
+    # would 401 every install.sh call (the operator has no session yet).
+    handle /api/admin/bootstrap* {
         reverse_proxy web:8000
     }
 

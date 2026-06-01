@@ -33,7 +33,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 REPO = Path(__file__).resolve().parent.parent
-BASE = "http://localhost:7780"
+BASE = os.environ.get("CFO_PUBLIC_BASE_URL", "http://localhost:7780")
 
 
 def _wait_healthz(timeout_s: int = 60) -> None:

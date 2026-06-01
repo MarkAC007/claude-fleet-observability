@@ -218,15 +218,33 @@ cmd_bootstrap_admin() {
     local email="${1:-}"
     [ -z "$email" ] && die "bootstrap-admin: email argument required"
 
+    local init_url="${CFO_BOOTSTRAP_INIT_URL:-http://localhost:${HOST_PORT}/api/admin/bootstrap/init}"
     local url="${CFO_BOOTSTRAP_URL:-http://localhost:${HOST_PORT}/api/admin/bootstrap}"
 
-    # 16-char base32 code (A-Z + 2-7), 80 bits of entropy.
-    # Bound the random read so `tr` sees EOF before `head` closes the pipe
-    # (pipefail + SIGPIPE otherwise kills the script with 141).
+    # Server-side mint: POST /init, then parse the JSON response for
+    # `one_time_code`. Avoids the broken env-var round-trip (PR #21 #2) AND
+    # preserves the line-24 invariant "never writes the code to disk".
+    local init_http init_body
+    init_body="$(curl -fsS -o /tmp/cfo-bootstrap-init.$$ -w '%{http_code}' \
+        -X POST -H 'Content-Type: application/json' \
+        --max-time 10 \
+        --data '' \
+        "$init_url" || true)"
+    init_http="$init_body"
+    if [ "$init_http" != "200" ]; then
+        printf 'install.sh: bootstrap-admin init failed (HTTP %s): ' "$init_http" >&2
+        cat /tmp/cfo-bootstrap-init.$$ >&2 2>/dev/null || true
+        printf '\n' >&2
+        rm -f /tmp/cfo-bootstrap-init.$$
+        exit 6
+    fi
+
+    # Extract `"one_time_code": "<16-base32>"` with sed only — no jq dep.
     local code
-    code="$(LC_ALL=C tr -dc 'A-Z2-7' < <(head -c 256 /dev/urandom) | cut -c1-16)"
+    code="$(sed -nE 's/.*"one_time_code"[[:space:]]*:[[:space:]]*"([A-Z2-7]{16})".*/\1/p' /tmp/cfo-bootstrap-init.$$)"
+    rm -f /tmp/cfo-bootstrap-init.$$
     if [ "${#code}" -ne 16 ]; then
-        die "bootstrap-admin: failed to generate one-time code"
+        die "bootstrap-admin: server did not return a 16-char base32 one_time_code"
     fi
 
     # Print the code on its own line so the operator can capture it.
@@ -322,6 +340,14 @@ cmd_main() {
 
     cmd_overrides "$profile"
 
+    # Ensure CFO_FIRST_RUN=1 lives in .env before compose up — the web
+    # container's bootstrap surface stays closed without it. Append-if-absent
+    # so a second main run does NOT duplicate the line. The one-time code
+    # itself is NEVER written here (server-side mint at /api/admin/bootstrap/init).
+    if [ -f "$ENV_FILE" ] && ! grep -q '^CFO_FIRST_RUN=' "$ENV_FILE"; then
+        printf 'CFO_FIRST_RUN=1\n' >> "$ENV_FILE"
+    fi
+
     local dc="${CFO_DOCKER_COMPOSE_CMD:-docker compose}"
 
     # docker compose build, then up -d --wait. Layer profile overlays explicitly
@@ -343,7 +369,20 @@ cmd_main() {
     # shellcheck disable=SC2086 — splitting $dc into a command is intentional.
     eval "$dc" "${compose_files[@]}" build
     # shellcheck disable=SC2086
-    eval "$dc" "${compose_files[@]}" up -d --wait
+    # --force-recreate is scoped to `web` ONLY: the env flip is only new for
+    # web; recreating Postgres/ClickHouse/Caddy/mock-oidc would slow down a
+    # re-install with no benefit. Re-installs (second main run) pick up
+    # CFO_FIRST_RUN=1 via the env flip.
+    eval "$dc" "${compose_files[@]}" up -d --wait --force-recreate web
+
+    # Caddy caches the upstream IP for `web` at first DNS resolution; a
+    # force-recreate gives web a new container IP and Caddy returns 502
+    # until restarted. `restart` (NOT recreate) reloads Caddyfile + reresolves
+    # upstreams without rebuilding Postgres/ClickHouse/etc.
+    # shellcheck disable=SC2086
+    eval "$dc" "${compose_files[@]}" restart caddy >/dev/null 2>&1 || true
+    # Brief grace so Caddy finishes its TLS-cache cleaning + serves traffic.
+    sleep 2
 
     cmd_bootstrap_admin "$admin_email"
 

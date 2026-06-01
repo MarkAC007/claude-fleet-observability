@@ -21,6 +21,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from cfo_web.audit_log import get_audit_log_store
+from cfo_web.bootstrap_code_store import get_bootstrap_code_store
 from cfo_web.brand import BrandRow, env_locked_keys, resolve_brand
 from cfo_web.brand_store import get_brand_store
 from cfo_web.cowork_config import render as render_cowork_config
@@ -38,15 +39,10 @@ from cfo_web.settings_store import (
 from cfo_web.users import get_user_store
 
 
-# Module-level latch — kept ONLY for tests that need a fast in-process
-# reset between cases (see _reset_bootstrap_consumed_for_tests below).
-# Production consumption tracking is via audit_log (see bootstrap_admin):
-# any prior `bootstrap_admin` row, even from a previous process, refuses.
-# Module-level latch — once a bootstrap succeeds in this process, no
-# subsequent call may succeed even if CFO_FIRST_RUN is still set. Surviving
-# beyond process restart is the env var's job; surviving within is this
-# flag's job.
-_bootstrap_consumed = False
+# In-process consumption is tracked by the BootstrapCodeStore latch
+# (`is_consumed()`). Persistence across process restarts is enforced by the
+# audit_log (`bootstrap_admin` row). Together they make the bootstrap
+# surface one-shot per stack lifetime.
 
 _ALLOWED_PROTOCOLS = frozenset({"grpc", "http/json", "http/protobuf"})
 
@@ -100,33 +96,83 @@ class BootstrapAdminIn(BaseModel):
     one_time_code: str = Field(..., min_length=16, max_length=16)
 
 
-@router.post("/bootstrap")
-def bootstrap_admin(payload: BootstrapAdminIn = Body(...)) -> dict:
-    """First-run admin bootstrap.
-
-    Gate: `CFO_FIRST_RUN=1` env var must be set. Consumption is tracked in
-    the audit_log (persistent across restarts via PgAuditLogStore): any prior
-    successful `bootstrap_admin` row refuses subsequent calls, even after a
-    process restart with the same `CFO_BOOTSTRAP_CODE` still in env. To
-    re-bootstrap, operators must reset the audit_log (compliance-grade
-    decision, not just an env-var toggle).
-
-    No `_require_admin` — the whole point is to mint the first admin.
-    """
-    global _bootstrap_consumed
+def _first_run_gate() -> None:
     if _os.environ.get("CFO_FIRST_RUN") != "1":
         raise HTTPException(
             status_code=403, detail="first-run bootstrap disabled"
         )
-    # Persistent consumption check — audit_log survives process restarts.
-    audit = get_audit_log_store()
-    if audit.count(action="bootstrap_admin") > 0 or _bootstrap_consumed:
+
+
+def _bootstrap_consumed_gate() -> None:
+    """Refuse if any prior bootstrap_admin row exists, OR if the in-process
+    BootstrapCodeStore latch has flipped. The first catches restarts; the
+    second catches re-entry within the same process."""
+    if get_bootstrap_code_store().is_consumed():
         raise HTTPException(
             status_code=403,
             detail="first-run bootstrap already consumed",
         )
-    expected = _os.environ.get("CFO_BOOTSTRAP_CODE", "")
-    if len(expected) != 16 or payload.one_time_code != expected:
+    if get_audit_log_store().count(action="bootstrap_admin") > 0:
+        raise HTTPException(
+            status_code=403,
+            detail="first-run bootstrap already consumed",
+        )
+
+
+@router.post("/bootstrap/init")
+def bootstrap_init() -> dict:
+    """Mint the one-time bootstrap code server-side.
+
+    Replaces the broken `CFO_BOOTSTRAP_CODE` env-var flow (PR #21 finding #2).
+    install.sh calls this first to learn the code, then POSTs it to
+    /api/admin/bootstrap with the operator's email. The code is held in the
+    process-local `BootstrapCodeStore` and never crosses a disk boundary —
+    audit_log records the mint event but NOT the code itself.
+    """
+    _first_run_gate()
+    _bootstrap_consumed_gate()
+    store = get_bootstrap_code_store()
+    try:
+        code = store.mint()
+    except RuntimeError as exc:
+        # Distinguish "already minted, not yet consumed" from "already
+        # consumed" so install.sh can give the operator a useful message.
+        msg = str(exc)
+        detail = (
+            "first-run bootstrap code already minted"
+            if "minted" in msg
+            else "first-run bootstrap already consumed"
+        )
+        raise HTTPException(status_code=403, detail=detail) from exc
+
+    get_audit_log_store().append(
+        actor_user_id=None,
+        action="bootstrap_init",
+        target_type="bootstrap",
+        target_id="0",
+        before_json=None,
+        after_json={"minted": True},
+    )
+    return {"one_time_code": code}
+
+
+@router.post("/bootstrap")
+def bootstrap_admin(payload: BootstrapAdminIn = Body(...)) -> dict:
+    """First-run admin bootstrap.
+
+    Gate: `CFO_FIRST_RUN=1` env var must be set AND `BootstrapCodeStore` must
+    hold a not-yet-consumed mint matching the supplied code. Consumption is
+    tracked both in the in-memory store (per-process) and in audit_log
+    (persistent across restarts via PgAuditLogStore). To re-bootstrap,
+    operators must reset audit_log (compliance-grade decision, not an
+    env-var toggle).
+
+    No `_require_admin` — the whole point is to mint the first admin.
+    """
+    _first_run_gate()
+    _bootstrap_consumed_gate()
+
+    if not get_bootstrap_code_store().consume(payload.one_time_code):
         raise HTTPException(status_code=403, detail="invalid bootstrap code")
 
     store = get_user_store()
@@ -149,14 +195,7 @@ def bootstrap_admin(payload: BootstrapAdminIn = Body(...)) -> dict:
         before_json=None,
         after_json={"email": email, "role": "admin", "user_id": row.id},
     )
-    _bootstrap_consumed = True
     return {"email": email, "role": "admin", "user_id": row.id}
-
-
-def _reset_bootstrap_consumed_for_tests() -> None:
-    """Test-only hook so the module latch resets between test cases."""
-    global _bootstrap_consumed
-    _bootstrap_consumed = False
 
 
 @router.get("/telemetry-settings")
