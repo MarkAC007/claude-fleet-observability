@@ -34,6 +34,19 @@
         reverse_proxy web:8000
     }
 
+    # OIDC issuer proxy. Exposes the in-network OIDC provider (mock-oidc in
+    # dev/CI; replaced in production by pointing CFO_OIDC_ISSUER_URL at the
+    # real provider) on the same browser-reachable :7780 surface as the rest
+    # of the dashboard. The same URL — CFO_PUBLIC_BASE_URL/oidc — works from
+    # both the user's browser and the web container's server-side discovery
+    # + token exchange. `handle_path` strips /oidc before forwarding so
+    # mock-oidc's root-path endpoints (/.well-known/openid-configuration,
+    # /authorize, /token, /jwks.json) keep working unchanged. In production,
+    # remove this handle and point CFO_OIDC_ISSUER_URL at the real provider.
+    handle_path /oidc/* {
+        reverse_proxy mock-oidc:8080
+    }
+
     # M7: brand assets must render on the login page while the user is anon
     # — so they bypass forward_auth. `handle` blocks are mutually exclusive,
     # so this is a localized public surface (logo + favicon), not a wildcard

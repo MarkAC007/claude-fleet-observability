@@ -118,11 +118,15 @@ services:
     container_name: cfo-web
     restart: unless-stopped
     environment:
-      # OIDC client config — Discovery + JWKS. Production swaps the issuer URL.
-      CFO_OIDC_ISSUER_URL: ${CFO_OIDC_ISSUER_URL:-http://mock-oidc:8080}
+      # OIDC client config — Discovery + JWKS. The issuer URL must be reachable
+      # from BOTH the browser and the web container, with matching iss claim.
+      # Dev default uses CFO_PUBLIC_BASE_URL (host LAN IP) so the same URL works
+      # from both sides via Caddy's /oidc proxy. Production: set
+      # CFO_OIDC_ISSUER_URL to the real provider (Authentik/Keycloak/Okta/etc).
+      CFO_OIDC_ISSUER_URL: ${CFO_OIDC_ISSUER_URL:-${CFO_PUBLIC_BASE_URL:-http://localhost:7780}/oidc}
       CFO_OIDC_CLIENT_ID: ${CFO_OIDC_CLIENT_ID:-cfo-web}
       CFO_OIDC_CLIENT_SECRET: ${CFO_OIDC_CLIENT_SECRET:-cfo-web-secret}
-      CFO_OIDC_REDIRECT_URI: ${CFO_OIDC_REDIRECT_URI:-http://localhost:7780/auth/callback}
+      CFO_OIDC_REDIRECT_URI: ${CFO_OIDC_REDIRECT_URI:-${CFO_PUBLIC_BASE_URL:-http://localhost:7780}/auth/callback}
       CFO_OIDC_GROUPS_CLAIM: ${CFO_OIDC_GROUPS_CLAIM:-groups}
       CFO_OIDC_ROLE_ADMIN_GROUPS: ${CFO_OIDC_ROLE_ADMIN_GROUPS:-admins,fleet-admins}
       CFO_OIDC_ROLE_MEMBER_GROUPS: ${CFO_OIDC_ROLE_MEMBER_GROUPS:-members}
@@ -172,7 +176,9 @@ services:
     container_name: cfo-mock-oidc
     restart: unless-stopped
     environment:
-      MOCK_OIDC_ISSUER: ${MOCK_OIDC_ISSUER:-http://mock-oidc:8080}
+      # iss claim must match what the OIDC client (web) expects — same
+      # CFO_PUBLIC_BASE_URL/oidc surface that Caddy /oidc proxy exposes.
+      MOCK_OIDC_ISSUER: ${MOCK_OIDC_ISSUER:-${CFO_PUBLIC_BASE_URL:-http://localhost:7780}/oidc}
       MOCK_OIDC_CLIENT_ID: ${MOCK_OIDC_CLIENT_ID:-cfo-web}
       MOCK_OIDC_CLIENT_SECRET: ${MOCK_OIDC_CLIENT_SECRET:-cfo-web-secret}
       MOCK_OIDC_USERS_JSON: ${MOCK_OIDC_USERS_JSON:-[{"sub":"oauth-user-1","email":"alice@example.com","name":"Alice","groups":["admins"],"account_uuid":"acc_01H2X3Y4Z"}]}
