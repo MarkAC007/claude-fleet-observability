@@ -335,6 +335,22 @@ def _require_agent_bearer(request: Request) -> dict:
     row = store.lookup_token(presented)
     if row is None or row.revoked_at is not None:
         raise HTTPException(401, detail="invalid agent token")
+    # Machine-id binding: every per-user bearer call MUST carry
+    # X-CC-Agent-Machine-Id matching the row's stored machine_id.
+    presented_machine_id = request.headers.get("x-cc-agent-machine-id") or ""
+    if presented_machine_id != row.machine_id:
+        # Audit the mismatch so admins can spot a stolen-bearer attempt.
+        from cfo_web.audit_log import get_audit_log_store
+
+        get_audit_log_store().append(
+            actor_user_id=row.user_id,
+            action="agent_token_machine_mismatch",
+            target_type="cc_agent_tokens",
+            target_id=str(row.id),
+            before_json={"expected_machine_id": row.machine_id},
+            after_json={"presented_machine_id": presented_machine_id or None},
+        )
+        raise HTTPException(401, detail="machine-id mismatch")
     # Per-user bearer found — resolve the dashboard user.
     user_store = get_user_store()
     user = user_store.get(row.user_id)

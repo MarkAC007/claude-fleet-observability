@@ -283,7 +283,7 @@ def _release_to_dict(cfg: ReleaseConfig) -> dict:
 
 def _check_agent_bearer(request: Request) -> None:
     """Accept either the legacy shared CFO_AGENT_TOKEN OR a valid per-user
-    cc_agent_tokens row. Reject on missing / bad / revoked."""
+    cc_agent_tokens row. Reject on missing / bad / revoked / machine-id mismatch."""
     auth = request.headers.get("authorization", "")
     if not auth.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="bearer token required")
@@ -297,6 +297,18 @@ def _check_agent_bearer(request: Request) -> None:
     row = store.lookup_token(presented)
     if row is None or row.revoked_at is not None:
         raise HTTPException(status_code=401, detail="invalid or revoked bearer")
+    # Machine-id binding parity with /api/skills/manifest.
+    presented_machine_id = request.headers.get("x-cc-agent-machine-id") or ""
+    if presented_machine_id != row.machine_id:
+        get_audit_log_store().append(
+            actor_user_id=row.user_id,
+            action="agent_token_machine_mismatch",
+            target_type="cc_agent_tokens",
+            target_id=str(row.id),
+            before_json={"expected_machine_id": row.machine_id},
+            after_json={"presented_machine_id": presented_machine_id or None},
+        )
+        raise HTTPException(status_code=401, detail="machine-id mismatch")
     store.mark_seen(row.id)
 
 
