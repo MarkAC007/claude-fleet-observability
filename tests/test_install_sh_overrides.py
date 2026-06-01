@@ -100,7 +100,10 @@ def test_overrides_with_tempo(tmp_path) -> None:
     overlay = work / "compose.with-tempo.yaml"
     assert overlay.exists()
     parsed = yaml.safe_load(overlay.read_text())
-    assert set(parsed["services"]) == {"tempo"}
+    # M10 — the with-tempo overlay also layers otel-collector to add the
+    # traces overlay command/volume; tests/test_install_sh_overrides_m10.py
+    # owns the detailed shape assertions for that layer.
+    assert "tempo" in parsed["services"]
     tempo = parsed["services"]["tempo"]
     _assert_image_pinned(tempo["image"])
     assert tempo["image"].startswith("grafana/tempo:")

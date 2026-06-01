@@ -1,0 +1,64 @@
+{
+  "_doc": "M10 reference trace matching DESIGN §4 hierarchy. One root claude_code.interaction with three children (claude_code.llm_request, claude_code.tool, claude_code.hook). Every span carries the SAME session.id so trace<->event join-back works. Attributes mirror REFERENCES §1 (account_uuid for OAuth, enduser.id for Bedrock/Vertex/API-key). Load with json.loads(Path('tests/fixtures/synthetic_spans.json').read_text()).",
+  "trace_id": "0af7651916cd43dd8448eb211c80319c",
+  "spans": [
+    {
+      "span_id": "b7ad6b7169203331",
+      "parent_span_id": null,
+      "name": "claude_code.interaction",
+      "kind": "INTERNAL",
+      "start_unix_nano": 1717177200000000000,
+      "end_unix_nano": 1717177203500000000,
+      "attributes": {
+        "session.id": "sess_9c1d4a6e7b8f4ab0",
+        "user.account_uuid": "acc_01H2X3Y4Z",
+        "user.id": "u_42",
+        "organization.id": "org_acme",
+        "deployment.environment": "prod"
+      }
+    },
+    {
+      "span_id": "c8be7c8270314442",
+      "parent_span_id": "b7ad6b7169203331",
+      "name": "claude_code.llm_request",
+      "kind": "CLIENT",
+      "start_unix_nano": 1717177200100000000,
+      "end_unix_nano": 1717177201800000000,
+      "attributes": {
+        "session.id": "sess_9c1d4a6e7b8f4ab0",
+        "user.account_uuid": "acc_01H2X3Y4Z",
+        "llm.model": "claude-opus-4-7",
+        "llm.tokens.input": 1234,
+        "llm.tokens.output": 567
+      }
+    },
+    {
+      "span_id": "d9cf8d9381425553",
+      "parent_span_id": "b7ad6b7169203331",
+      "name": "claude_code.tool",
+      "kind": "INTERNAL",
+      "start_unix_nano": 1717177201900000000,
+      "end_unix_nano": 1717177202700000000,
+      "attributes": {
+        "session.id": "sess_9c1d4a6e7b8f4ab0",
+        "user.account_uuid": "acc_01H2X3Y4Z",
+        "tool.name": "Read",
+        "tool.decision": "accepted"
+      }
+    },
+    {
+      "span_id": "eadf9eaf92536664",
+      "parent_span_id": "b7ad6b7169203331",
+      "name": "claude_code.hook",
+      "kind": "INTERNAL",
+      "start_unix_nano": 1717177202700000000,
+      "end_unix_nano": 1717177203200000000,
+      "attributes": {
+        "session.id": "sess_9c1d4a6e7b8f4ab0",
+        "user.account_uuid": "acc_01H2X3Y4Z",
+        "hook.name": "post-tool-use",
+        "hook.exit_code": 0
+      }
+    }
+  ]
+}

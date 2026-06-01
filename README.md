@@ -31,3 +31,13 @@ This design is the enterprise evolution of `command-centre` (private repo) — a
 - It is not a multi-tenant SaaS product. Single-org deployment per stack.
 - It is not a fork of `anthropics/claude-code-monitoring-guide`. That repo's compose is referenced and extended, not vendored.
 - It is not a replacement for Anthropic's own admin console — it consumes data Anthropic exposes, it does not duplicate Anthropic's billing or org-management surfaces.
+
+## Enable distributed tracing (optional, M10)
+
+Tracing is disabled by default — the base stack omits the Tempo container and the collector ships no traces pipeline. To turn it on:
+
+1. In `.env`, set `CFO_TRACES_ENABLED=true`. (Optional override: `CFO_TEMPO_URL=http://tempo:3200`.)
+2. Re-run the installer with the Tempo profile: `./install.sh --profile with-tempo --admin-email you@example.com`. The generator layers `compose.with-tempo.yaml` (Tempo container + collector traces overlay) onto the base compose, and mounts `tempo/tempo.yaml` (30d retention per DESIGN §4).
+3. Browse `/dashboard/whats-slow` — a server-rendered HTML view of the slowest `claude_code.interaction` spans Tempo has seen.
+
+Spans only flow when Claude Code clients are running with `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1` (REFERENCES §1). Without that env var on the client, the panel is permanently empty — that's expected, not a bug. `OTEL_LOG_TOOL_CONTENT=1` is also gated by the same beta flag.

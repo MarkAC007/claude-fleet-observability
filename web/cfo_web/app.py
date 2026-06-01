@@ -70,6 +70,8 @@ from cfo_web.panels.summary import summary as summary_panel
 from cfo_web.panels.tools import edit_acceptance, latency
 from cfo_web.panels.usage_tokens import usage_tokens
 from cfo_web.scope import AuthCtx
+from cfo_web.traces import query_slow_interactions
+from cfo_web.traces_api import router as traces_router
 from cfo_web.users import PgUserStore, get_user_store, set_user_store, upsert_from_claims
 from cfo_web.wiring import panel_dependencies
 
@@ -167,6 +169,7 @@ app.include_router(mcp_router)
 app.include_router(agent_router)
 app.include_router(audit_log_router)
 app.include_router(users_router)
+app.include_router(traces_router)
 
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
 
@@ -658,6 +661,63 @@ def auth_local(email: str = Form(...), password: str = Form(...)) -> Response:
     if user_row is None:
         return JSONResponse({"error": "user_record_missing"}, status_code=500)
     return _issue_session(user_row, redirect_to="/")
+
+
+def _traces_enabled() -> bool:
+    return os.environ.get("CFO_TRACES_ENABLED", "false").lower() == "true"
+
+
+def _render_whats_slow_page(rows: list[dict]) -> str:
+    """Server-rendered HTML table for /dashboard/whats-slow. Login-page
+    pattern (zero-JS) — keeps M10 off the known-broken SPA build path.
+    Every Tempo string field flows through html.escape so a poisoned span
+    name can't inject script tags."""
+    from html import escape
+
+    if rows:
+        body_rows = "\n".join(
+            f"<tr>"
+            f'<td><code>{escape(r["trace_id"])}</code></td>'
+            f'<td>{escape(r["root_service_name"])}</td>'
+            f'<td>{escape(r["root_span_name"])}</td>'
+            f'<td style="text-align:right">{int(r["duration_ms"])}</td>'
+            f"</tr>"
+            for r in rows
+        )
+    else:
+        body_rows = (
+            '<tr><td colspan="4" style="text-align:center;color:#71717a">'
+            "No interactions found. Has Claude Code been running with "
+            "<code>CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1</code>?</td></tr>"
+        )
+    return f"""<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8" /><title>What's slow?</title>
+<style>
+  body {{ font: 16px/1.4 system-ui, sans-serif; background: #09090b; color: #fafafa; margin: 2rem; }}
+  h1 {{ margin: 0 0 0.5rem; }} p.tagline {{ color: #a1a1aa; margin-top: 0; }}
+  table {{ width: 100%; border-collapse: collapse; margin-top: 1.5rem; }}
+  th, td {{ padding: 0.5rem 0.75rem; border-bottom: 1px solid #27272a; }}
+  th {{ text-align: left; color: #a1a1aa; font-weight: 600; }}
+  code {{ font: 0.9em ui-monospace, monospace; color: #d4d4d8; }}
+</style></head><body>
+<h1>What's slow?</h1>
+<p class="tagline">Slowest <code>claude_code.interaction</code> spans, newest first.</p>
+<table><thead><tr><th>Trace</th><th>Service</th><th>Span</th><th>Duration (ms)</th></tr></thead>
+<tbody>
+{body_rows}
+</tbody></table>
+</body></html>
+"""
+
+
+@app.get("/dashboard/whats-slow")
+def dashboard_whats_slow() -> Response:
+    if not _traces_enabled():
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    tempo_url = os.environ.get("CFO_TEMPO_URL", "http://tempo:3200")
+    rows = query_slow_interactions(tempo_url, limit=20)
+    return Response(content=_render_whats_slow_page(rows), media_type="text/html")
 
 
 _mount_brand_assets()
