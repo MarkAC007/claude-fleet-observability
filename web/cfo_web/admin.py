@@ -10,6 +10,7 @@ Endpoints land incrementally across M4 steps; the router is wired into
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict
 
@@ -126,6 +127,20 @@ def download_managed_settings(request: Request, os: str) -> Response:
         headers={
             "Content-Disposition": 'attachment; filename="managed-settings.json"',
         },
+    )
+
+
+@router.get("/managed-settings.json")
+def managed_settings_json(request: Request) -> Response:
+    """cc-agent reconciler endpoint — same JSON, ETag for cache validation."""
+    _require_admin(request)
+    blob = generate(get_telemetry_settings_store().get())
+    payload = json.dumps(blob, indent=2, sort_keys=True).encode("utf-8")
+    etag = '"' + hashlib.sha256(payload).hexdigest() + '"'
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers={"ETag": etag},
     )
 
 
