@@ -296,10 +296,66 @@ cmd_print_strings() {
     printf '%s\n' "$blob"
 }
 
+# -------- main orchestrator (no subcommand) --------
+
+cmd_main() {
+    local profile="minimal"
+    local admin_email=""
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --profile)
+                profile="${2:-}"
+                shift 2 || die "--profile needs a value"
+                ;;
+            --admin-email)
+                admin_email="${2:-}"
+                shift 2 || die "--admin-email needs a value"
+                ;;
+            *)
+                die "unknown flag: $1"
+                ;;
+        esac
+    done
+    [ -n "$admin_email" ] || die "main: --admin-email is required"
+
+    cmd_validate
+
+    cmd_overrides "$profile"
+
+    local dc="${CFO_DOCKER_COMPOSE_CMD:-docker compose}"
+
+    # docker compose build, then up -d --wait. Layer profile overlays explicitly
+    # so the test stub sees the same argv shape as a real run.
+    local compose_files=(-f "${SCRIPT_DIR}/compose.yaml")
+    local out_dir="${CFO_OUTPUT_DIR:-$SCRIPT_DIR}"
+    case "$profile" in
+        with-grafana)
+            compose_files+=(-f "${out_dir}/compose.with-grafana.yaml")
+            ;;
+        with-tempo)
+            compose_files+=(-f "${out_dir}/compose.with-tempo.yaml")
+            ;;
+        with-grafana-and-tempo)
+            compose_files+=(-f "${out_dir}/compose.with-grafana.yaml" -f "${out_dir}/compose.with-tempo.yaml")
+            ;;
+    esac
+
+    # shellcheck disable=SC2086 — splitting $dc into a command is intentional.
+    eval "$dc" "${compose_files[@]}" build
+    # shellcheck disable=SC2086
+    eval "$dc" "${compose_files[@]}" up -d --wait
+
+    cmd_bootstrap_admin "$admin_email"
+
+    cmd_print_strings
+
+    printf '\n[OK] install complete.\n'
+}
+
 # -------- subcommand dispatch --------
 main() {
     if [ "$#" -eq 0 ]; then
-        die "no subcommand (try: validate | overrides | bootstrap-admin | print-strings)"
+        die "no subcommand (try: validate | overrides | bootstrap-admin | print-strings | --profile <p> --admin-email <e>)"
     fi
     case "$1" in
         validate)
@@ -317,6 +373,9 @@ main() {
         print-strings)
             shift
             cmd_print_strings "$@"
+            ;;
+        --profile|--admin-email)
+            cmd_main "$@"
             ;;
         --help|-h|help)
             cat <<'USAGE'
