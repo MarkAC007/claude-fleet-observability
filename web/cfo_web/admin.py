@@ -16,12 +16,14 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from cfo_web.audit_log import get_audit_log_store
 from cfo_web.cowork_config import render as render_cowork_config
 from cfo_web.managed_settings import OS_PATHS, generate, render_install_script
 from cfo_web.settings_store import (
+    ALLOWED_ACTIONS,
+    ALLOWED_SURFACES,
     DEFAULT_OTLP_ENDPOINT,
     DEFAULT_OTLP_PROTOCOL,
     TelemetrySettings,
@@ -30,6 +32,15 @@ from cfo_web.settings_store import (
 )
 
 _ALLOWED_PROTOCOLS = frozenset({"grpc", "http/json", "http/protobuf"})
+
+
+class RedactionRuleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    surface: str = Field(..., min_length=1)
+    action: str = Field(..., min_length=1)
+    target_attr: str = Field(..., min_length=1)
+    pattern: str | None = None
 
 
 class TelemetrySettingsIn(BaseModel):
@@ -135,6 +146,76 @@ def download_managed_settings(request: Request, os: str) -> Response:
 def cowork_config(request: Request) -> dict:
     _require_admin(request)
     return render_cowork_config(get_telemetry_settings_store().get())
+
+
+def _rule_to_dict(rule) -> dict:
+    return {
+        "id": rule.id,
+        "surface": rule.surface,
+        "action": rule.action,
+        "target_attr": rule.target_attr,
+        "pattern": rule.pattern,
+        "active": rule.active,
+        "created_by_user_id": rule.created_by_user_id,
+    }
+
+
+@router.get("/redaction/rules")
+def list_redaction_rules(request: Request) -> dict:
+    _require_admin(request)
+    rules = get_redaction_rules_store().list_active()
+    return {"rules": [_rule_to_dict(r) for r in rules]}
+
+
+@router.post("/redaction/rules", status_code=201)
+def create_redaction_rule(
+    request: Request,
+    payload: RedactionRuleIn = Body(...),
+) -> dict:
+    _require_admin(request)
+    if payload.surface not in ALLOWED_SURFACES:
+        raise HTTPException(422, detail=f"surface must be one of {sorted(ALLOWED_SURFACES)}")
+    if payload.action not in ALLOWED_ACTIONS:
+        raise HTTPException(422, detail=f"action must be one of {sorted(ALLOWED_ACTIONS)}")
+
+    actor = _actor_user_id(request)
+    rule = get_redaction_rules_store().create(
+        surface=payload.surface,
+        action=payload.action,
+        target_attr=payload.target_attr,
+        pattern=payload.pattern,
+        created_by_user_id=actor,
+    )
+    body = _rule_to_dict(rule)
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="redaction_rules.create",
+        target_type="redaction_rules",
+        target_id=str(rule.id),
+        before_json=None,
+        after_json=body,
+    )
+    return body
+
+
+@router.delete("/redaction/rules/{rule_id}", status_code=204)
+def delete_redaction_rule(request: Request, rule_id: int) -> Response:
+    _require_admin(request)
+    store = get_redaction_rules_store()
+    before = store.get(rule_id)
+    if before is None:
+        raise HTTPException(404, detail=f"redaction_rule id={rule_id} not found")
+    actor = _actor_user_id(request)
+    after = store.deactivate(rule_id, actor_user_id=actor)
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="redaction_rules.delete",
+        target_type="redaction_rules",
+        target_id=str(rule_id),
+        before_json=_rule_to_dict(before),
+        after_json=_rule_to_dict(after),
+    )
+    return Response(status_code=204)
 
 
 @router.get("/managed-settings.json")
