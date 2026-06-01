@@ -4,7 +4,7 @@ The client is provider-agnostic — it speaks only Discovery + JWKS. That's why
 the DESIGN §16 test matrix (Authentik / Keycloak / Okta / Azure / Google) is
 satisfied by the same code path: change CFO_OIDC_ISSUER_URL, done.
 
-Discovery is fetched lazily on the first /auth/login request and cached for
+Discovery is fetched lazily on the first /auth/login/oidc request and cached for
 the process lifetime — mock-oidc and real providers both publish stable docs.
 """
 

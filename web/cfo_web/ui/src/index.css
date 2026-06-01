@@ -5,3 +5,10 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* M7 — DESIGN §8 brand variables. Defaults are the Acme example placeholders;
+   bootstrap.ts overrides these on first paint with values from /api/brand. */
+:root {
+  --brand-primary: #1e40af;
+  --brand-accent: #f97316;
+}

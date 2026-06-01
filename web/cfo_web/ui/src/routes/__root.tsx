@@ -69,6 +69,9 @@ function AdminNav({ role }: { role: Role }) {
       <Link to="/admin/mcp" className="hover:text-zinc-200">
         MCP allowlist
       </Link>
+      <Link to="/admin/brand" className="hover:text-zinc-200">
+        Brand
+      </Link>
     </nav>
   );
 }

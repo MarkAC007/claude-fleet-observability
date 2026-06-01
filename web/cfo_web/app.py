@@ -3,7 +3,8 @@
 Wires:
   /healthz                — unauthenticated liveness probe (used by Caddy / runs_end_to_end)
   /auth/forward           — Caddy ForwardAuth target; 200 on session, 401 otherwise
-  /auth/login             — OIDC kickoff (302 to provider authorize URL)
+  /auth/login             — branded HTML login page (M7); links to /auth/login/oidc
+  /auth/login/oidc        — OIDC kickoff (302 to provider authorize URL)
   /auth/callback          — OIDC code exchange + user provisioning
   /auth/local             — local-account fallback login (bootstrap admin)
   /                       — placeholder dashboard root (panels land in M3)
@@ -29,6 +30,8 @@ from pathlib import Path
 
 from cfo_web.admin import router as admin_router
 from cfo_web.agent_api import router as agent_router
+from cfo_web.brand import resolve_brand
+from cfo_web.brand_store import get_brand_store
 from cfo_web.local_auth import (
     get_local_store,
     seed_bootstrap_admin,
@@ -85,6 +88,23 @@ app.include_router(agent_router)
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
 
 
+def _brand_assets_dir() -> str:
+    """Where to read /brand/* assets from. Overridable for tests; the
+    container always uses /app/brand (the compose bind mount target)."""
+    return os.environ.get("CFO_BRAND_ASSETS_DIR", "/app/brand")
+
+
+def _mount_brand_assets() -> None:
+    brand_dir = _brand_assets_dir()
+    if not Path(brand_dir).is_dir():
+        return
+    app.mount(
+        "/brand",
+        StaticFiles(directory=brand_dir, check_dir=False),
+        name="brand-assets",
+    )
+
+
 def _mount_spa() -> None:
     """Mount the React SPA at `/` if a built dist/ directory is present.
 
@@ -105,6 +125,24 @@ def _mount_spa() -> None:
 @app.get("/healthz")
 def healthz() -> dict[str, bool]:
     return {"ok": True}
+
+
+@app.get("/api/brand")
+def api_brand() -> dict:
+    """Public, unauthenticated. DESIGN §8: SPA bootstrap + login page consume this
+    BEFORE first paint, so it cannot require a session. Returns the resolved
+    BrandConfig (env wins, DB row fills gaps, defaults catch the rest)."""
+    cfg = resolve_brand(os.environ, get_brand_store().get())
+    return {
+        "org_name": cfg.org_name,
+        "logo_url": cfg.logo_url,
+        "favicon_url": cfg.favicon_url,
+        "primary_hex": cfg.primary_hex,
+        "accent_hex": cfg.accent_hex,
+        "domain": cfg.domain,
+        "login_tagline": cfg.login_tagline,
+        "assets_dir": cfg.assets_dir,
+    }
 
 
 @app.get("/auth/forward")
@@ -139,10 +177,104 @@ def auth_forward(request: Request) -> Response:
     return Response(status_code=200, headers=headers)
 
 
+def _render_login_page(brand) -> str:
+    """Server-side render the branded login page. Zero JS dependency so it
+    works without the SPA bundle. HTML-escape every brand value (operator
+    input flows into here)."""
+    from html import escape
+
+    org_name = escape(brand.org_name)
+    tagline = escape(brand.login_tagline)
+    logo_url = escape(brand.logo_url)
+    favicon_url = escape(brand.favicon_url)
+    primary = escape(brand.primary_hex)
+    accent = escape(brand.accent_hex)
+
+    # Show the SSO link only when OIDC is configured; otherwise the local
+    # form is the only path. `load_config()` raises if env is unset.
+    try:
+        load_config()
+        sso_link = (
+            '<a class="sso" href="/auth/login/oidc">Sign in with SSO</a>'
+        )
+    except Exception:  # noqa: BLE001 — explicit fallthrough
+        sso_link = ""
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{org_name}</title>
+  <link rel="icon" href="{favicon_url}" />
+  <style>
+    :root {{
+      --brand-primary: {primary};
+      --brand-accent: {accent};
+    }}
+    html, body {{
+      margin: 0; padding: 0; min-height: 100vh;
+      background: #09090b; color: #fafafa;
+      font: 16px/1.4 system-ui, -apple-system, sans-serif;
+    }}
+    main {{
+      max-width: 32rem; margin: 8vh auto; padding: 2rem;
+      border: 1px solid #27272a; border-radius: 0.75rem;
+      background: #18181b;
+    }}
+    img.logo {{ display: block; max-width: 12rem; margin-bottom: 1.25rem; }}
+    h1 {{ margin: 0 0 0.5rem; font-size: 1.5rem; color: var(--brand-primary); }}
+    p.tagline {{ margin: 0 0 1.5rem; color: #a1a1aa; }}
+    .sso, button[type="submit"] {{
+      display: block; width: 100%; box-sizing: border-box;
+      padding: 0.75rem 1rem; border-radius: 0.5rem;
+      background: var(--brand-primary); color: #fafafa;
+      text-align: center; text-decoration: none; cursor: pointer;
+      border: 0; font-weight: 600; font-size: 1rem;
+    }}
+    .sso {{ margin-bottom: 1rem; }}
+    .divider {{ display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0; color: #71717a; font-size: 0.875rem; }}
+    .divider::before, .divider::after {{ content: ""; flex: 1; height: 1px; background: #27272a; }}
+    label {{ display: block; margin-bottom: 0.75rem; font-size: 0.875rem; color: #a1a1aa; }}
+    input {{
+      display: block; width: 100%; box-sizing: border-box;
+      padding: 0.5rem 0.75rem; margin-top: 0.25rem;
+      background: #09090b; border: 1px solid #27272a; border-radius: 0.375rem;
+      color: #fafafa; font-size: 0.9375rem;
+    }}
+  </style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="{logo_url}" alt="{org_name} logo" />
+    <h1>{org_name}</h1>
+    <p class="tagline">{tagline}</p>
+    {sso_link}
+    <div class="divider">or</div>
+    <form method="post" action="/auth/local">
+      <label>Email <input name="email" type="email" autocomplete="username" required /></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>
+"""
+
+
 @app.get("/auth/login")
-def auth_login(_request: Request) -> RedirectResponse:
+def auth_login() -> Response:
+    """Branded HTML login page (DESIGN §8). Server-rendered, no JS dep.
+    Visible to anon visitors; consumes the resolved brand."""
+    brand = resolve_brand(os.environ, get_brand_store().get())
+    return Response(content=_render_login_page(brand), media_type="text/html")
+
+
+@app.get("/auth/login/oidc")
+def auth_login_oidc(_request: Request) -> RedirectResponse:
     """Kick off the OIDC code flow: fetch discovery, build authorize URL with
-    PKCE + state, set a signed state cookie, 302 to the provider."""
+    PKCE + state, set a signed state cookie, 302 to the provider. The
+    branded /auth/login page links here."""
     cfg = load_config()
     discovery = fetch_discovery(cfg.issuer)
     verifier, challenge = make_pkce_pair()
@@ -406,4 +538,5 @@ def auth_local(email: str = Form(...), password: str = Form(...)) -> Response:
     return _issue_session(user_row, redirect_to="/")
 
 
+_mount_brand_assets()
 _mount_spa()

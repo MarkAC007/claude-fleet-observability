@@ -21,6 +21,8 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from cfo_web.audit_log import get_audit_log_store
+from cfo_web.brand import BrandRow, env_locked_keys, resolve_brand
+from cfo_web.brand_store import get_brand_store
 from cfo_web.cowork_config import render as render_cowork_config
 from cfo_web.managed_settings import OS_PATHS, generate, render_install_script
 from cfo_web.redaction_render import render as render_redaction_overlay
@@ -275,6 +277,92 @@ def managed_settings_json(request: Request) -> Response:
         media_type="application/json",
         headers={"ETag": etag},
     )
+
+
+class BrandIn(BaseModel):
+    """PUT /api/admin/brand body. Strict-schema — `extra='forbid'` rejects
+    any field the admin UI shouldn't be able to set (notably `assets_dir`,
+    `tenant_id`, OIDC keys, etc.)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    org_name: str | None = None
+    logo_url: str | None = None
+    favicon_url: str | None = None
+    primary_hex: str | None = None
+    accent_hex: str | None = None
+    custom_css: str | None = None
+
+
+def _row_to_dict(row: BrandRow | None) -> dict | None:
+    if row is None:
+        return None
+    return {
+        "org_name": row.org_name,
+        "logo_url": row.logo_url,
+        "favicon_url": row.favicon_url,
+        "primary_hex": row.primary_hex,
+        "accent_hex": row.accent_hex,
+        "custom_css": row.custom_css,
+    }
+
+
+@router.get("/brand")
+def get_admin_brand(request: Request) -> dict:
+    """Admin display surface. Returns the resolved brand + per-field
+    `env_locked` map + filesystem paths the operator drops logo/favicon
+    files at (DESIGN §15 #10: no upload UI; show paths)."""
+    _require_admin(request)
+    env = dict(_os.environ)
+    row = get_brand_store().get()
+    cfg = resolve_brand(env, row)
+    return {
+        "brand": {
+            "org_name": cfg.org_name,
+            "logo_url": cfg.logo_url,
+            "favicon_url": cfg.favicon_url,
+            "primary_hex": cfg.primary_hex,
+            "accent_hex": cfg.accent_hex,
+            "domain": cfg.domain,
+            "login_tagline": cfg.login_tagline,
+        },
+        "env_locked": env_locked_keys(env),
+        "assets_dir": cfg.assets_dir,
+        "paths": {
+            "logo": f"{cfg.assets_dir}/{Path(cfg.logo_url).name}",
+            "favicon": f"{cfg.assets_dir}/{Path(cfg.favicon_url).name}",
+        },
+        "db_row": _row_to_dict(row),
+    }
+
+
+@router.put("/brand")
+def put_admin_brand(request: Request, payload: BrandIn = Body(...)) -> dict:
+    """Upsert the single-row brand override. Env values still win at resolve
+    time — this is a per-field fallback for fields the operator did not
+    pin at deploy. DESIGN §15 #10: no upload, only text/colour fields."""
+    _require_admin(request)
+    store = get_brand_store()
+    before = _row_to_dict(store.get())
+    new_row = BrandRow(
+        org_name=payload.org_name,
+        logo_url=payload.logo_url,
+        favicon_url=payload.favicon_url,
+        primary_hex=payload.primary_hex,
+        accent_hex=payload.accent_hex,
+        custom_css=payload.custom_css,
+    )
+    store.upsert(new_row)
+    after = _row_to_dict(new_row)
+    get_audit_log_store().append(
+        actor_user_id=_actor_user_id(request),
+        action="brand.update",
+        target_type="brand",
+        target_id="1",
+        before_json=before,
+        after_json=after,
+    )
+    return {"ok": True, "brand": after}
 
 
 @router.get("/managed-settings/install-script")
