@@ -38,6 +38,10 @@ from cfo_web.settings_store import (
 from cfo_web.users import get_user_store
 
 
+# Module-level latch — kept ONLY for tests that need a fast in-process
+# reset between cases (see _reset_bootstrap_consumed_for_tests below).
+# Production consumption tracking is via audit_log (see bootstrap_admin):
+# any prior `bootstrap_admin` row, even from a previous process, refuses.
 # Module-level latch — once a bootstrap succeeds in this process, no
 # subsequent call may succeed even if CFO_FIRST_RUN is still set. Surviving
 # beyond process restart is the env var's job; surviving within is this
@@ -100,12 +104,12 @@ class BootstrapAdminIn(BaseModel):
 def bootstrap_admin(payload: BootstrapAdminIn = Body(...)) -> dict:
     """First-run admin bootstrap.
 
-    Gate: `CFO_FIRST_RUN=1` env var must be set (lifespan sets it from compose
-    on a fresh-volume start). Once the call succeeds in-process, the module
-    latch `_bootstrap_consumed` flips so subsequent calls refuse even while
-    the env var is still set. Restart-to-rebootstrap would require operator
-    action (set CFO_FIRST_RUN again AND restart the process AND set
-    CFO_BOOTSTRAP_CODE to a fresh value).
+    Gate: `CFO_FIRST_RUN=1` env var must be set. Consumption is tracked in
+    the audit_log (persistent across restarts via PgAuditLogStore): any prior
+    successful `bootstrap_admin` row refuses subsequent calls, even after a
+    process restart with the same `CFO_BOOTSTRAP_CODE` still in env. To
+    re-bootstrap, operators must reset the audit_log (compliance-grade
+    decision, not just an env-var toggle).
 
     No `_require_admin` — the whole point is to mint the first admin.
     """
@@ -114,10 +118,12 @@ def bootstrap_admin(payload: BootstrapAdminIn = Body(...)) -> dict:
         raise HTTPException(
             status_code=403, detail="first-run bootstrap disabled"
         )
-    if _bootstrap_consumed:
+    # Persistent consumption check — audit_log survives process restarts.
+    audit = get_audit_log_store()
+    if audit.count(action="bootstrap_admin") > 0 or _bootstrap_consumed:
         raise HTTPException(
             status_code=403,
-            detail="first-run bootstrap already consumed (restart with a fresh code to retry)",
+            detail="first-run bootstrap already consumed",
         )
     expected = _os.environ.get("CFO_BOOTSTRAP_CODE", "")
     if len(expected) != 16 or payload.one_time_code != expected:

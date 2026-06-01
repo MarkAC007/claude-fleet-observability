@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -38,7 +39,9 @@ async function transition(id: number, action: string, body?: object): Promise<Sk
   return res.json();
 }
 
-export const Route = createFileRoute("/admin/skills")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/skills",
   component: SkillsAdminPage,
 });
 

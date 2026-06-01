@@ -25,7 +25,7 @@ def test_admin_brand_route_module_exists():
     route = SRC / "routes" / "admin.brand.tsx"
     assert route.is_file(), "src/routes/admin.brand.tsx must exist"
     body = _read(route)
-    assert 'createFileRoute("/admin/brand")' in body, (
+    assert 'path: "/admin/brand"' in body, (
         "route module must `createFileRoute('/admin/brand')`"
     )
 

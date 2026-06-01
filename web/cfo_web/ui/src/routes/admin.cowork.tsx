@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -17,7 +18,9 @@ async function fetchCowork(): Promise<CoworkConfig> {
   return res.json();
 }
 
-export const Route = createFileRoute("/admin/cowork")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/cowork",
   component: CoworkConfigPage,
 });
 

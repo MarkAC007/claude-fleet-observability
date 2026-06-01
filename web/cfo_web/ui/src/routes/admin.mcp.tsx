@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -52,7 +53,9 @@ async function deleteEntry(id: number): Promise<void> {
   if (!res.ok) throw new Error(`/api/mcp/allowlist/${id} DELETE → ${res.status}`);
 }
 
-export const Route = createFileRoute("/admin/mcp")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/mcp",
   component: McpAllowlistPage,
 });
 

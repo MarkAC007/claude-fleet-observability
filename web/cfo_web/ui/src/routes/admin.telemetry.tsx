@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 
@@ -30,7 +31,9 @@ async function putSettings(s: TelemetrySettings): Promise<TelemetrySettings> {
   return res.json();
 }
 
-export const Route = createFileRoute("/admin/telemetry")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/telemetry",
   component: TelemetrySettingsPage,
 });
 

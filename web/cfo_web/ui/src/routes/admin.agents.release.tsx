@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -117,6 +118,8 @@ function AdminAgentReleasePage() {
   );
 }
 
-export const Route = createFileRoute("/admin/agents/release")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/agents/release",
   component: AdminAgentReleasePage,
 });

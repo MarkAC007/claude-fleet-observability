@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
@@ -65,7 +66,9 @@ async function fetchPage(f: Filters, limit: number, offset: number): Promise<Aud
   return res.json();
 }
 
-export const Route = createFileRoute("/admin/audit-log")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/audit-log",
   component: AuditLogPage,
 });
 

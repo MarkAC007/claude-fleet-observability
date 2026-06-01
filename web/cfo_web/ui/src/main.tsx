@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import {
   RouterProvider,
   createRouter,
-  createMemoryHistory,
+  createBrowserHistory,
 } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route as RootRoute } from "./routes/__root";
@@ -16,7 +16,10 @@ import { Route as AdminMcpRoute } from "./routes/admin.mcp";
 import { Route as AdminBrandRoute } from "./routes/admin.brand";
 import { Route as AdminUsersRoute } from "./routes/admin.users";
 import { Route as AdminAuditLogRoute } from "./routes/admin.audit-log";
+import { Route as AdminAgentsRoute } from "./routes/admin.agents";
+import { Route as AdminAgentsReleaseRoute } from "./routes/admin.agents.release";
 import { Route as MeSkillsRoute } from "./routes/me.skills";
+import { Route as MeConnectRoute } from "./routes/me.connect";
 import "./index.css";
 
 const routeTree = RootRoute.addChildren([
@@ -29,11 +32,14 @@ const routeTree = RootRoute.addChildren([
   AdminBrandRoute,
   AdminUsersRoute,
   AdminAuditLogRoute,
+  AdminAgentsRoute,
+  AdminAgentsReleaseRoute,
   MeSkillsRoute,
+  MeConnectRoute,
 ]);
 const router = createRouter({
   routeTree,
-  history: createMemoryHistory({ initialEntries: ["/"] }),
+  history: createBrowserHistory(),
 });
 
 declare module "@tanstack/react-router" {

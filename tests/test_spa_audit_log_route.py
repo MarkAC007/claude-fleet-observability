@@ -26,7 +26,7 @@ def test_admin_audit_log_route_exists():
 
 def test_admin_audit_log_route_registers_path():
     src = SPA_ROUTE.read_text()
-    assert 'createFileRoute("/admin/audit-log")' in src
+    assert 'path: "/admin/audit-log"' in src
 
 
 def test_admin_audit_log_route_imports_tanstack():

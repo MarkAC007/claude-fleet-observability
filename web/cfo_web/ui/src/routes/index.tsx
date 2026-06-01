@@ -1,4 +1,5 @@
-import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute, useDashboardContext } from "./__root";
 import { KpiRow } from "../components/panels/KpiRow";
 import { SessionsTable } from "../components/panels/SessionsTable";
 import { TokenUsageChart } from "../components/panels/TokenUsageChart";
@@ -6,17 +7,15 @@ import { ToolLatency } from "../components/panels/ToolLatency";
 import { EditAcceptance } from "../components/panels/EditAcceptance";
 import { HookActivity } from "../components/panels/HookActivity";
 import { Productivity } from "../components/panels/Productivity";
-import type { FilterSpec } from "../lib/api";
 
-export const Route = createFileRoute("/")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/",
   component: Dashboard,
 });
 
-type Ctx = { spec: FilterSpec; role: string };
-
 function Dashboard() {
-  const ctx = useRouteContext({ from: "__root__" }) as Ctx;
-  const { spec } = ctx;
+  const { spec } = useDashboardContext();
   return (
     <div className="space-y-6">
       <KpiRow spec={spec} />
