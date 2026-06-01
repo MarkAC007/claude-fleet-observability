@@ -50,6 +50,24 @@
         reverse_proxy web:8000
     }
 
+    # M9: skills manifest + content are bearer-auth surfaces (DESIGN §7),
+    # used by the reconciler running on user machines. The bearer auth is
+    # enforced by cfo_web.skills' _require_agent_bearer dependency, NOT by
+    # OIDC ForwardAuth — wrapping these in /auth/forward would 401 every
+    # legitimate reconcile call because the agent has a token, not a cookie.
+    handle /api/skills/manifest* {
+        reverse_proxy web:8000
+    }
+    handle /api/skills/content/* {
+        reverse_proxy web:8000
+    }
+    # M9: /api/admin/bootstrap is the first-run admin mint surface (M9 step 4).
+    # It is gated by CFO_FIRST_RUN + the one-time code; OIDC ForwardAuth would
+    # 401 every install.sh call (the operator has no session yet).
+    handle /api/admin/bootstrap {
+        reverse_proxy web:8000
+    }
+
     handle {
         forward_auth web:8000 {
             uri /auth/forward

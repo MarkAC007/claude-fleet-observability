@@ -44,6 +44,32 @@ def screenshots_dir() -> Path:
     return d
 
 
+def _seed_pg_user_for_admin() -> None:
+    """Insert a users row matching the InMemoryUserStore's assignment so
+    PgAuditLogStore's actor_user_id FK is satisfied. Idempotent."""
+    sql = (
+        "INSERT INTO users (id, oidc_subject, account_uuid, email, email_normalized, "
+        "display_name, role) VALUES (1, 'oauth-user-1', 'acc_01H2X3Y4Z', "
+        "'alice@example.com', 'alice@example.com', 'Alice', 'admin') "
+        "ON CONFLICT (id) DO NOTHING; "
+        "SELECT setval('users_id_seq', GREATEST((SELECT MAX(id) FROM users), 1));"
+    )
+    out = subprocess.run(
+        [
+            "docker", "compose", "exec", "-T",
+            "postgres", "psql", "-U", "cfo", "-d", "cfo", "-c", sql,
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if out.returncode != 0:
+        raise RuntimeError(
+            f"failed to seed pg user: stdout={out.stdout!r} stderr={out.stderr!r}"
+        )
+
+
 def _docker_exec_authorize(authorize_url: str) -> str:
     """Resolve a mock-oidc:8080/authorize redirect from inside the compose
     network. Returns the Location header (= /auth/callback?code=...&state=...).
@@ -122,6 +148,14 @@ def admin_session(live_url: str):
                 f"cfo_session not set after login flow; cookies={cookies}"
             )
             page.close()
+
+            # Seed a matching users row in Postgres so audit_log writes
+            # (which go to PgAuditLogStore when CFO_DB_DSN is set) don't hit
+            # the actor_user_id FK constraint. The OIDC callback path writes
+            # to InMemoryUserStore (PgUserStore is unimplemented — see
+            # M9 followup learning); the Pg row here just satisfies the FK.
+            _seed_pg_user_for_admin()
+
             yield ctx
         finally:
             ctx.close()
