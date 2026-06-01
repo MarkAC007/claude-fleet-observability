@@ -34,6 +34,7 @@ from cfo_web.local_auth import (
     verify_password,
 )
 from cfo_web.oidc import fetch_discovery, load_config, make_pkce_pair, make_state_token
+from cfo_web.mcp_api import router as mcp_router
 from cfo_web.skill_bundle import load_bundle
 from cfo_web.skills import router as skills_router, seed_bundle
 from cfo_web.skills_store import get_skills_store
@@ -77,6 +78,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="claude-fleet-observability — web", lifespan=lifespan)
 app.include_router(admin_router)
 app.include_router(skills_router)
+app.include_router(mcp_router)
 
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
 
