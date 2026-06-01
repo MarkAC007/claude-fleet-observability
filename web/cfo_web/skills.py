@@ -25,6 +25,7 @@ from cfo_web.skill_bundle import BundledSkill
 from cfo_web.skills_store import (
     Skill,
     SkillsRegistryStore,
+    get_optins_store,
     get_skills_store,
 )
 
@@ -233,3 +234,57 @@ def revise_skill(request: Request, skill_id: int) -> dict:
 @router.post("/registry/{skill_id}/deprecate")
 def deprecate_skill(request: Request, skill_id: int) -> dict:
     return _transition(request, skill_id, "deprecate")
+
+
+# ---------- opt-ins -------------------------------------------------------
+
+
+def _require_session_user(request: Request) -> int:
+    uid = _actor_user_id(request)
+    if uid is None:
+        raise HTTPException(401, detail="session required")
+    return uid
+
+
+@router.get("/optin")
+def list_optins(request: Request) -> dict:
+    uid = _require_session_user(request)
+    return {"opted_in": get_optins_store().list_for_user(uid)}
+
+
+def _resolve_recommended_skill_or_409(name: str) -> Skill:
+    store = get_skills_store()
+    latest = store.latest_approved(name)
+    if latest is None:
+        # No approved version — could be that nothing exists at all (404)
+        # or only draft/rejected/deprecated rows. Distinguish for clarity.
+        existing = [s for s in store.list() if s.name == name]
+        if not existing:
+            raise HTTPException(404, detail=f"skill {name!r} not found")
+        raise HTTPException(
+            409,
+            detail=f"skill {name!r} has no approved version available for opt-in",
+        )
+    if latest.requirement != "recommended":
+        raise HTTPException(
+            409,
+            detail=f"skill {name!r} is mandatory; opt-in is automatic",
+        )
+    return latest
+
+
+@router.post("/optin/{name}")
+def optin(request: Request, name: str) -> dict:
+    uid = _require_session_user(request)
+    _resolve_recommended_skill_or_409(name)
+    store = get_optins_store()
+    store.optin(user_id=uid, skill_name=name)
+    return {"opted_in": store.list_for_user(uid)}
+
+
+@router.delete("/optin/{name}")
+def optout(request: Request, name: str) -> dict:
+    uid = _require_session_user(request)
+    store = get_optins_store()
+    store.optout(user_id=uid, skill_name=name)
+    return {"opted_in": store.list_for_user(uid)}
