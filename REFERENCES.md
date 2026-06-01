@@ -62,18 +62,25 @@ claude_code.active_time.total
 
 #### Event names emitted (via `OTEL_LOGS_EXPORTER`)
 
+The canonical record name is the **prefixed** form (`claude_code.*`). The unprefixed string that appears in some sections of the live doc is the value of the `event.name` *attribute*, not the record name. Queries against the record name must use the prefixed form, otherwise they silently return zero rows.
+
 ```
 claude_code.user_prompt
 claude_code.tool_result
 claude_code.tool_decision
 claude_code.api_request
 claude_code.api_error
+claude_code.api_request_body          # only when OTEL_LOG_RAW_API_BODIES is set
+claude_code.api_response_body         # only when OTEL_LOG_RAW_API_BODIES is set
+claude_code.hook_execution_start
 claude_code.hook_execution_complete
+claude_code.hook_plugin_metrics
+claude_code.mcp_server_connection
+claude_code.permission_mode_changed
+claude_code.auth
+claude_code.plugin_installed
+claude_code.plugin_loaded
 claude_code.compaction
-mcp_server_connection
-permission_mode_changed
-auth
-plugin_installed
 ```
 
 #### Multi-team org support (the catch-all-and-filter pattern, prescribed by Anthropic)

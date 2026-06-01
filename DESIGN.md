@@ -74,7 +74,8 @@ flowchart TB
 
   subgraph user_machines[User machines]
     CC[Claude Code session]
-    MS[managed-settings.json<br/>pushed via MDM/GPO]
+    MS[managed-settings.json<br/>OS-specific path]
+    MDM[Org MDM / GPO / config-mgmt]
   end
 
   subgraph stack[Our Docker Compose stack]
@@ -91,7 +92,9 @@ flowchart TB
 
   IDP[OIDC Identity Provider<br/>Okta / Azure AD / Google / Authentik]
 
-  AC -->|server-side push| COL
+  AC -->|server-side push<br/>Cowork events| COL
+  WEB -->|admin generates<br/>managed-settings.json| MDM
+  MDM -->|pushes file| MS
   MS --> CC
   CC -->|OTLP push| COL
 
@@ -143,7 +146,7 @@ Three telemetry stores. None of them have a `tenant_id`. **User identity arrives
 
 #### Prometheus — metrics
 
-Anthropic-defined metric names land verbatim. Cardinality control via env vars on the user side (`OTEL_METRICS_INCLUDE_SESSION_ID=false` etc.) — we accept whatever cardinality the org configures.
+Anthropic-defined metric names land verbatim. **Cardinality is the live risk here, not throughput** — see §16. `OTEL_METRICS_INCLUDE_SESSION_ID=true` is Anthropic's default, and `session.id` is unbounded over time. On the Claude Code surface an admin can flip the toggle via managed-settings; **on the Cowork surface there is no such toggle** (the admin console only exposes endpoint / protocol / headers / resource-attributes — see §6). The mitigation for Cowork is an OTel Collector `attributes` processor that drops `session.id` from metrics before write — events keep the label, metrics don't.
 
 | Metric | Used by panels |
 |---|---|
@@ -160,19 +163,26 @@ Anthropic-defined metric names land verbatim. Cardinality control via env vars o
 
 Single wide table `claude_events` keyed `(timestamp, user.id, session.id)`. One row per OTEL log record. Schema mirrors the union of every event-type the docs name, with all attributes flattened to columns. Cardinality of optional columns is fine in ClickHouse.
 
-| Event type | Source |
-|---|---|
-| `user_prompt` | Each user-typed prompt |
-| `tool_result` | Every tool execution |
-| `tool_decision` | Every accept/reject of a tool call |
-| `api_request` | Every Messages-API call |
-| `api_error` | API failures |
-| `hook_execution_complete` | Each hook fire (with timings) |
-| `mcp_server_connection` | MCP connect / disconnect / failure |
-| `permission_mode_changed` | Permission-mode escalations |
-| `auth` | Login / logout / auth failures |
-| `plugin_installed` | Plugin lifecycle |
-| `compaction` | Conversation compaction events |
+**Naming convention.** The canonical record name is the **prefixed** form (`claude_code.tool_result`, `claude_code.mcp_server_connection`, etc.). The Anthropic docs also expose an `event.name` *attribute* whose value is the unprefixed string (`tool_result`, `mcp_server_connection`). We store both: `event_name` is the canonical prefixed string used for queries; `event_name_short` mirrors the attribute value for convenience. **Querying for the unprefixed string against `event_name` silently returns zero rows** — every panel uses the prefixed form.
+
+| Canonical event name | `event.name` attribute | Source |
+|---|---|---|
+| `claude_code.user_prompt` | `user_prompt` | Each user-typed prompt |
+| `claude_code.tool_result` | `tool_result` | Every tool execution |
+| `claude_code.tool_decision` | `tool_decision` | Every accept/reject of a tool call |
+| `claude_code.api_request` | `api_request` | Every Messages-API call |
+| `claude_code.api_error` | `api_error` | API failures |
+| `claude_code.api_request_body` | `api_request_body` | Raw Messages-API request body (only when `OTEL_LOG_RAW_API_BODIES` is enabled — see §9; compile-time-gated in our build) |
+| `claude_code.api_response_body` | `api_response_body` | Raw response body (same gate) |
+| `claude_code.hook_execution_start` | `hook_execution_start` | Hook begins. Paired with `_complete` for duration |
+| `claude_code.hook_execution_complete` | `hook_execution_complete` | Hook finishes |
+| `claude_code.hook_plugin_metrics` | `hook_plugin_metrics` | Per-plugin hook performance counters |
+| `claude_code.mcp_server_connection` | `mcp_server_connection` | MCP connect / disconnect / failure |
+| `claude_code.permission_mode_changed` | `permission_mode_changed` | Permission-mode escalations |
+| `claude_code.auth` | `auth` | Login / logout / auth failures |
+| `claude_code.plugin_installed` | `plugin_installed` | Plugin install lifecycle |
+| `claude_code.plugin_loaded` | `plugin_loaded` | Plugin load (distinct from install) |
+| `claude_code.compaction` | `compaction` | Conversation compaction events |
 
 #### Tempo — traces (optional)
 
@@ -182,7 +192,7 @@ Distributed spans from `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`. Span hierarchy: 
 
 | Table | Purpose | Sample columns |
 |---|---|---|
-| `users` | One row per known user. Bound to OIDC subject. | `id, oidc_subject, email, display_name, team, role (admin/member/viewer), created_at, last_seen_at` |
+| `users` | One row per known user. Bound to OIDC subject. The immutable telemetry-join key is `account_uuid` (OAuth) OR `enduser_id` (non-OAuth: Bedrock / Vertex / API-key). Email is *display only* — mutable and case-variant. | `id, oidc_subject, account_uuid (UNIQUE, nullable), enduser_id (UNIQUE, nullable), email (display), email_normalized (lower, indexed), display_name, team, role (admin/member/viewer), created_at, last_seen_at` |
 | `skills_registry` | Org-wide skill catalog with governance state. | `id, name, version, status (draft/review/approved/deprecated), source (bundled/uploaded/git), owner_user_id, description, manifest_json, signature, created_at, approved_at, approved_by_user_id` |
 | `skill_deployments` | Which skill versions are pushed to which users. | `id, skill_id, user_id, deployed_at, deployed_version, status` |
 | `mcp_allowlist` | Approved MCP servers for the org. | `id, server_name, allowed (bool), added_at, added_by_user_id, notes` |
@@ -192,16 +202,38 @@ Distributed spans from `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`. Span hierarchy: 
 
 No `tenant_id` anywhere. The schema explicitly assumes one org per deployment.
 
+### Two paths for team attribution
+
+`team` arrives via two different routes depending on the surface, because the Anthropic admin console for Cowork only accepts a **single org-wide** `OTEL_RESOURCE_ATTRIBUTES` string (REFERENCES §4) — you cannot set per-user or per-team values server-side.
+
+| Surface | `team` source | Why |
+|---|---|---|
+| **Claude Code** (CLI / VS Code / SDK) | OTEL resource attribute on the event itself | `managed-settings.json` can vary per machine-group (e.g., the platform team's managed-settings sets `team=platform`). Most flexible. |
+| **Cowork** | Postgres `users.team` join, keyed by `account_uuid` / `enduser_id` | Anthropic console pins one org-wide string for everybody. Per-user team must come from our own user record. |
+
+The web layer's filter-by-team predicate transparently uses whichever path applies per query. The `team` column on `users` is the single source of truth when surfaces disagree.
+
 ---
 
 ## 5. Identity & auth
 
 ### Two distinct identity surfaces
 
-1. **Telemetry ingest identity** — who emitted this event? Comes from OTEL attributes (`user.email`, `user.account_uuid`, `enduser.id`). The collector accepts events on a bearer-token-authenticated endpoint per environment. **The bearer token is shared at the org level**; per-user attribution is by the OTEL attributes on the events themselves, not by which token uploaded them.
+1. **Telemetry ingest identity** — who emitted this event? Comes from OTEL attributes. **The immutable join key depends on auth mode**: `user.account_uuid` when Claude is OAuth-authenticated (Claude Pro / Max / Enterprise), `enduser.id` (from `OTEL_RESOURCE_ATTRIBUTES`) when authenticated via direct API key / Bedrock / Vertex / Microsoft Foundry. `user.email` is *not* the join key — it's mutable, case-variant, and absent under non-OAuth auth (REFERENCES §1). The collector accepts events on a bearer-token-authenticated endpoint per environment. **The bearer token is shared at the org level**; per-user attribution is by the OTEL attributes on the events themselves, not by which token uploaded them.
 2. **Dashboard identity** — who is looking at this dashboard? Comes from OIDC against the org's IdP, terminating at Caddy via ForwardAuth.
 
 These two surfaces are **decoupled.** A user can be emitting telemetry without ever logging in to the dashboard. The dashboard can show data for users who never log in.
+
+### Resolving the OIDC subject to a telemetry identity
+
+At first login, the dashboard resolves the OIDC subject to a stable telemetry-join key and stores it on `users`:
+
+1. Read OIDC claims (`sub`, `email`, custom claims if the IdP exposes them).
+2. If the org runs OAuth-authenticated Claude (the common case), the admin maps OIDC `email` → `user.account_uuid` via Anthropic's admin API at provisioning. Stored on `users.account_uuid`.
+3. If the org runs non-OAuth Claude, the admin sets `enduser.id=<email>` in the managed `OTEL_RESOURCE_ATTRIBUTES`. The dashboard stores the same string on `users.enduser_id`.
+4. `users.email` carries the *display* email; `users.email_normalized` (lowercase, indexed) is used only for fuzzy admin lookup, never for authz.
+
+If neither `account_uuid` nor `enduser_id` resolves at first login, the user becomes an unattributed `member` (sees nothing of their own data — the dashboard surfaces a "Your account isn't linked to Claude telemetry yet — ask an admin to link it" empty state).
 
 ### OIDC
 
@@ -223,14 +255,23 @@ Group claim → role mapping: a configurable claim (default `groups`) maps to da
 | `member` | Own activity only. | Read-only on own panels. (Reserved for future writeable actions.) |
 | `admin` | All users' activity. | Approve/deprecate skills, manage MCP allowlist, edit brand, issue/revoke cc-agent tokens, edit any user's role. |
 
-Authz is implemented as a single SQL where-clause injector. **No row-level-security, no view layer.**
+Authz is implemented as a single SQL where-clause injector. **No row-level-security, no view layer.** The predicate filters on the immutable telemetry-join key — never on email.
 
 ```python
 def scope_to_user(query, ctx):
     if ctx.role == "admin":
         return query  # admins see everything; explicit filters narrow
-    return query.where(user_email=ctx.email)
+    # ctx is hydrated at request time from users.{account_uuid, enduser_id}.
+    # Exactly one of the two is set; the other is NULL.
+    if ctx.account_uuid:
+        return query.where(account_uuid=ctx.account_uuid)
+    if ctx.enduser_id:
+        return query.where(enduser_id=ctx.enduser_id)
+    # No linked telemetry identity → see nothing.
+    return query.where(False)
 ```
+
+Non-admins cannot widen scope. The `email` column is never authz-bearing because Anthropic's docs explicitly note it is absent under non-OAuth auth, and it is mutable in all modes.
 
 ### `cc-agent` token
 
@@ -264,7 +305,9 @@ The dashboard always generates the file from one source of truth: the dashboard'
 
 Per the screenshot in [`REFERENCES.md` §4](./REFERENCES.md#4-cowork-admin-console-screenshot-202606-01), the Anthropic admin pastes our OTLP endpoint + protocol + headers + resource attributes into the Cowork → Monitoring section. Anthropic then forwards Cowork session events to that endpoint server-side. **Zero touch on user machines.**
 
-The dashboard's admin UI displays the exact strings to paste, with a "Copy to clipboard" button per field. The strings include a generated `OTEL_RESOURCE_ATTRIBUTES` value that tags every event with `deployment.environment=prod` and `team=<configurable>` for cleaner filtering.
+The dashboard's admin UI displays the exact strings to paste, with a "Copy to clipboard" button per field. The strings include a generated `OTEL_RESOURCE_ATTRIBUTES` value that tags every event with `deployment.environment=prod` (the `team` resource-attribute is intentionally omitted for Cowork — it's a single org-wide string and would lie; per-user team comes from the Postgres join, see §4).
+
+**Important constraint:** the Cowork console exposes only four fields — endpoint, protocol, headers, resource-attributes. There is **no `OTEL_LOG_*` toggle** for prompt text, tool details, tool content, or raw API bodies. Whatever Anthropic chooses to send by default is what we receive. If the org's policy requires stricter content gating than Anthropic's defaults, the lever is **server-side redaction in our OTel Collector** (`transform` / `attributes` / `redaction` processor on the ingest pipeline), not user-side config — see §9.
 
 ### Future surfaces (Claude in Chrome / Slack / Office Agents)
 
@@ -317,13 +360,18 @@ skill-bundle/
 
 ### Distribution
 
-Each user's machine reconciles its `~/.claude/skills/` directory against `/api/skills/manifest?user_id=...`:
+Each user's machine reconciles its `~/.claude/skills/` directory against `/api/skills/manifest?account_uuid=...` (or `enduser_id=...`):
 
 - **Mandatory skills** are reconciled automatically — added if missing, updated if version drift.
 - **Recommended skills** appear in a per-user "skill catalog" tab in the dashboard; users opt in.
 - **Removals** propagate: a deprecated skill is removed from user machines after a configurable grace period (default 7 days).
 
-The reconciler is `cc-agent`. For organizations not running `cc-agent`, an admin can ship the same logic as a one-off script via the existing config-mgmt channel.
+**The reconciler is load-bearing for governance.** Without it, the registry is advisory-only and the approve/deprecate workflow has no enforcement on user machines. v1 therefore ships a thin reconciler as part of M5, not as a separate later milestone (see §13). Two delivery shapes:
+
+1. **`cc-agent` daemon** (default) — long-running, polls every 5 minutes, handles add/update/remove + grace-period deprecation. Cross-platform packaging is M6's work.
+2. **One-shot reconcile script** — single Python file the org can run via existing config-mgmt (Ansible, Chef, Puppet, MDM script-run). Functionally equivalent for orgs that don't want a long-running daemon.
+
+The thin M5 reconciler is the one-shot script shape (no long-running daemon, no auto-update logic, no Mac/Windows packaging). M6 promotes it to the daemon with signed cross-platform builds.
 
 ---
 
@@ -349,16 +397,33 @@ Compose mounts `./brand/` into the web container. The SPA fetches `/api/brand` o
 
 ### What we store, and what we don't, by default
 
-| Class | Storage default | How to enable | How to suppress |
-|---|---|---|---|
-| Event metadata (timestamps, durations, token counts, error categories) | Always stored | n/a | n/a |
-| User identity (email, account UUID) | Stored on every event when OAuth'd | n/a — comes from Anthropic | Strip in OTel Collector with a processor |
-| Prompt text | **Not stored** | User-side `OTEL_LOG_USER_PROMPTS=1` | Default off |
-| Tool input args (Bash commands, file paths) | **Not stored** | User-side `OTEL_LOG_TOOL_DETAILS=1` | Default off |
-| Tool input/output content | **Not stored** | User-side `OTEL_LOG_TOOL_CONTENT=1` + traces beta | Default off |
-| Raw Messages-API bodies (full conversation history) | **Not stored** | User-side `OTEL_LOG_RAW_API_BODIES=1` | Default off |
+The content-redaction levers are **different on each surface**, because Cowork is configured server-side from Anthropic's console (REFERENCES §4) and has no `OTEL_LOG_*` toggles available to the org admin.
 
-The defaults are aligned with Anthropic's stated defaults. The dashboard exposes per-feature toggles in the admin UI; toggling them updates the managed-settings.json blob.
+#### Claude Code surface (managed-settings reachable)
+
+| Class | Storage default | How to enable | Notes |
+|---|---|---|---|
+| Event metadata (timestamps, durations, token counts, error categories) | Always stored | n/a | Baseline observability data. |
+| User identity (`account_uuid` / `enduser_id`, sometimes `email`) | Stored on every event | n/a — comes from Anthropic / `OTEL_RESOURCE_ATTRIBUTES` | Strip in OTel Collector with a processor if org policy excludes it. |
+| Prompt text | **Not stored** | `OTEL_LOG_USER_PROMPTS=1` in managed-settings | Off by default. Admin UI flips the toggle, regenerates managed-settings.json. |
+| Tool input args (Bash commands, file paths) | **Not stored** | `OTEL_LOG_TOOL_DETAILS=1` in managed-settings | Off by default. |
+| Tool input/output content | **Not stored** | `OTEL_LOG_TOOL_CONTENT=1` + traces beta enabled | Off by default. Requires traces beta also enabled. |
+| Raw Messages-API bodies (full conversation history) | **Not stored** | **Compile-time-gated.** Not a runtime toggle. Build with `--with-raw-bodies` to enable the ingest path, then admin still must opt in via managed-settings. | The Anthropic doc itself warns this "implies consent to everything the other flags would reveal." Two-key launch on purpose. |
+
+#### Cowork surface (no user-side toggles available)
+
+The Cowork admin console exposes only endpoint / protocol / headers / resource-attributes. There is **no admin-controllable equivalent** of `OTEL_LOG_USER_PROMPTS` etc. Whatever Anthropic chooses to send server-side is what we receive. Org-policy redaction therefore happens on **our side** in the OTel Collector ingest pipeline:
+
+| Lever | Mechanism | When to use |
+|---|---|---|
+| Drop attribute(s) entirely | `attributes` processor in the collector config (`actions: [{action: delete, key: "prompt"}]`) | Org policy requires the field never persists. |
+| Hash or pseudonymize | `transform` processor with hashing | Org wants per-user analytics but not raw values. |
+| Regex redact (e.g., strip emails, ticket IDs) | `redaction` processor | PII compliance regimes (GDPR / HIPAA). |
+| Sample / drop entire events | `tail_sampling` or `filter` processor | High-volume events that aren't audit-critical. |
+
+The dashboard's admin UI exposes these as a config-builder: pick the surface (Cowork), pick the level (Drop / Hash / Redact / Sample), preview the generated collector config snippet, apply it on stack reload. The collector config under management is version-controlled in `audit_log`.
+
+The defaults are aligned with Anthropic's stated defaults across both surfaces.
 
 ### Retention
 
@@ -386,13 +451,15 @@ Caddy handles everything. Auto-ACME for public endpoints, custom-CA support for 
 
 ## 10. Filter-by-ID query model
 
-Following from [§5 Identity & auth](#5-identity--auth), every dashboard endpoint accepts a uniform filter contract:
+Following from [§5 Identity & auth](#5-identity--auth), every dashboard endpoint accepts a uniform filter contract. **All identity filters resolve to the immutable telemetry-join key (`account_uuid` or `enduser_id`), not to email.** Email is accepted as a convenience and resolved to a join-key via the `users` table.
 
 ```
-?user_id=alice@acme.com
-?user_ids=alice@acme.com,bob@acme.com
-?team=engineering
-?app_entrypoint=cli|claude-vscode
+?user=alice@acme.com                         # resolved via users.email_normalized → account_uuid/enduser_id
+?user=acc_01H2X3Y4Z…                         # raw account_uuid passed through
+?users=alice@acme.com,bob@acme.com           # comma-list; each resolved independently
+?team=engineering                            # resolved per §4 "two paths" — event attr (Claude Code) or join (Cowork)
+?app_entrypoint=cli|claude-vscode            # uses Anthropic-defined attribute value
+?source=claude_code|claude_desktop_cowork    # convenience filter on workspace.host_paths presence
 ?range=today|7d|30d|90d
 ```
 
@@ -400,11 +467,11 @@ No filter → catch-all aggregate across the org (admin default).
 
 The web layer translates these into:
 
-- PromQL label-selector predicates (`{user_email="alice@acme.com"}`)
-- ClickHouse `WHERE user_email = 'alice@acme.com'` clauses
+- PromQL label-selector predicates (`{account_uuid="acc_01H2X3Y4Z…"}` / `{enduser_id="alice@acme.com"}`)
+- ClickHouse `WHERE account_uuid = ? OR enduser_id = ?` clauses
 - Tempo trace-search filter parameters
 
-The authz layer (§5) injects `user_email = ctx.email` for non-admin requests as the **first** clause, then explicit filters are AND'd. Non-admins cannot widen their scope.
+The authz layer (§5) injects `account_uuid = ctx.account_uuid` (or `enduser_id = ctx.enduser_id`) as the **first** clause for non-admin requests, then explicit filters are AND'd. Non-admins cannot widen their scope. Email never appears in the executed query.
 
 ---
 
@@ -420,6 +487,7 @@ Inherits the panel-driven API surface of the personal `command-centre` (see its 
 | `/api/mcp/allowlist/...` | MCP server allow/deny CRUD |
 | `/api/admin/managed-settings` | Generate JSON for each OS; "copy to clipboard" strings |
 | `/api/admin/cowork-config` | Generate OTLP config strings to paste into Anthropic admin console |
+| `/api/admin/redaction` | Manage OTel Collector redaction rules (drop/hash/redact/sample). Surfaces the only content-gating lever available on the Cowork surface — see §9. |
 | `/api/admin/brand` | Edit org brand (when not env-var locked) |
 | `/api/audit-log` | Query dashboard-action audit log |
 
@@ -432,8 +500,8 @@ OTLP receivers are owned by the OTel Collector container, not the web container.
 ### Quickstart shape
 
 ```bash
-git clone git@github.com:org/claude-cowork-observability.git
-cd claude-cowork-observability
+git clone git@github.com:org/claude-fleet-observability.git
+cd claude-fleet-observability
 cp .env.example .env
 $EDITOR .env                        # set ORG_*, OIDC_*, retention, etc.
 ./install.sh                        # validates config, builds, brings up stack
@@ -468,24 +536,22 @@ open https://claude.acme.com        # first-run admin bootstrap
 
 Each milestone is a shippable slice. Order matters; later milestones depend on earlier ones.
 
-| # | Milestone | Definition of done | Effort |
-|---|---|---|---|
-| **M1** | **Ingest skeleton** | Compose stack runs. OTel Collector accepts OTLP. Prometheus + ClickHouse + Postgres + Caddy up. Demo: send a test event, see it in ClickHouse. | 3 days |
-| **M2** | **OIDC auth + user model** | Caddy ForwardAuth wired to a configurable OIDC provider. Login → dashboard. Role bootstrap. Users created on first login. | 2 days |
-| **M3** | **Multi-user dashboard** | Panels from personal CC ported to the enterprise data sources. Filter-by-user/team/range. Admin sees all, member sees self. | 5 days |
-| **M4** | **Managed-settings generator** | Admin UI generates `managed-settings.json` per OS; Cowork OTLP config strings exposed for copy-paste. | 2 days |
-| **M5** | **Skills governance** | Skill registry CRUD, lifecycle states, bundle-at-build pipeline, admin approval workflow. **No reconciler yet.** | 4 days |
-| **M6** | **`cc-agent` daemon** | Cross-platform (Mac/Linux/Windows) daemon that ships JSONL backlog + reconciles `~/.claude/skills/` against the org manifest. Distributable as a signed binary. | 5 days |
-| **M7** | **Branding** | Env-driven theme, optional admin-UI override, login-page branding, favicon, logo. | 1 day |
-| **M8** | **Audit log + admin actions UI** | Every admin action logged to Postgres; queryable; CSV/JSON export. | 2 days |
-| **M9** | **Polish: Playwright tests, docs, install.sh, doctor.py** | E2E test suite passing; user-facing docs (admin guide + user guide); zero-friction install. | 3 days |
-| **M10** | **Tempo + traces (optional)** | Wire Tempo, surface "what's slow?" view. Gate behind feature flag. | 2 days |
-
-**Total estimated effort: ~29 working days.** Real elapsed time depends on review cycles, integration testing with real OIDC + real OTEL traffic, and the inevitable "we forgot one thing" tail.
+| # | Milestone | Definition of done |
+|---|---|---|
+| **M1** | **Ingest skeleton** | Compose stack runs. OTel Collector accepts OTLP. Prometheus + ClickHouse + Postgres + Caddy up. Demo: send a test event, see it in ClickHouse. **Also confirms** Cowork server-side retry behaviour on collector outage (real test against the Anthropic admin console). |
+| **M2** | **OIDC auth + user model** | Caddy ForwardAuth wired to a configurable OIDC provider. Login → dashboard. Role bootstrap. Users created on first login with `account_uuid` / `enduser_id` resolved per §5. |
+| **M3** | **Multi-user dashboard** | Panels from personal CC ported to the enterprise data sources. Filter-by-user/team/range using the immutable join key. Admin sees all, member sees self. |
+| **M4** | **Config generators** | Admin UI generates `managed-settings.json` per OS; Cowork OTLP config strings exposed for copy-paste; collector-redaction config-builder (the Cowork content-gating lever from §9). |
+| **M5** | **Skills governance + thin reconciler** | Registry CRUD, lifecycle states (`draft→review→approved→deprecated`), bundle-at-build for the `mandatory/` + `recommended/` paths, admin approval UI, and a **one-shot reconcile script** (single Python file an admin can ship via Ansible/MDM script-run). Enforcement works end-to-end on day one of M5, not deferred. **Drops:** cosign signing and git-poll source moved to a later slice. |
+| **M6** | **`cc-agent` daemon (full)** | Cross-platform (Mac/Linux/Windows) long-running daemon. Promotes M5's one-shot reconciler to a polled daemon, adds auto-update, signs binaries via cosign, distributes via GitHub releases. Also handles the optional JSONL backfill path. |
+| **M7** | **Branding** | Env-driven theme, optional admin-UI override, login-page branding, favicon, logo. |
+| **M8** | **Audit log + admin actions UI** | Every admin action logged to Postgres; queryable; CSV/JSON export. |
+| **M9** | **Polish: Playwright tests, docs, install.sh, doctor.py** | E2E test suite passing; user-facing docs (admin guide + user guide); zero-friction install. |
+| **M10** | **Tempo + traces (optional)** | Wire Tempo, surface "what's slow?" view. Gate behind feature flag. |
 
 ### Critical path
 
-M1 → M2 → M3 → M4 → M5 → M6 in order. M7/M8/M9/M10 can interleave once M5 ships.
+M1 → M2 → M3 → M4 → M5 → M6 in order. M7/M8/M9/M10 can interleave once M5 ships. The key change from earlier drafts: **M5 itself ships enforcement** via the one-shot reconciler; M6 upgrades the enforcement to a daemon. This eliminates the gap where the registry exists but does nothing.
 
 ---
 
@@ -501,7 +567,8 @@ M1 → M2 → M3 → M4 → M5 → M6 in order. M7/M8/M9/M10 can interleave once
 | Cost budgets + hard cutoffs | Observability only. Anthropic owns the budget enforcement surface. |
 | SIEM streaming (native Splunk HEC / Datadog Logs) | Org runs an OTel Collector locally if they want SIEM forwarding; we don't bundle their connectors. |
 | Plugin proxying with centralized credentials | MCP allowlist is policy-only, not a proxy. |
-| Per-prompt PII redaction (e.g., regex-stripping email addresses before storage) | Deferred to a v2; defaults already exclude prompts/tool args. |
+| Per-prompt PII regex redaction wired by default | The Collector `redaction` processor is available (§9) but no default regex rules ship. Orgs that need them configure them via the admin UI. |
+| Runtime `OTEL_LOG_RAW_API_BODIES` toggle | Compile-time-gated behind a build flag (§9). Default builds cannot enable raw-bodies storage at all. |
 | Active-directory user provisioning (SCIM) | Manual user mgmt + OIDC group claim → role mapping. SCIM is a v2. |
 
 ---
@@ -512,10 +579,10 @@ These are listed in priority order. The reviewer should flag any of these where 
 
 1. **Scale target.** Locked at ≤500 users for v1. If the org expects >500 users, the design needs partitioning + read replicas on Postgres, distributed ClickHouse, and HA Tempo — substantial rework, not a knob.
 2. **Identity provider.** Which OIDC provider does the customer's org use? Determines testing matrix; doesn't change design.
-3. **Teams.** Tag-based (one `team` column on `users`, one `team` resource attribute on events). Single-valued. Multi-valued teams and team hierarchies are v2.
-4. **Compliance regime.** None / SOC2 / HIPAA / GDPR. Drives retention defaults, prompt/tool-detail policy defaults, and whether at-rest encryption is required.
-5. **Skill distribution mechanism.** Default: HTTP-pull from `cc-agent`. Optional: Git-tracked source. Bundled-in-image is always available.
-6. **Prompt/output retention policy.** Default off. Org admin can enable per-tier (`OTEL_LOG_USER_PROMPTS` / `OTEL_LOG_TOOL_DETAILS`). Whether to additionally enable `OTEL_LOG_RAW_API_BODIES` is an explicit, audited admin action.
+3. **Teams.** Tag-based, single-valued. Source-of-truth depends on surface: event resource-attribute for Claude Code (per-machine-group flexibility), Postgres `users.team` join for Cowork (Anthropic console pins one org-wide string). Multi-valued teams and team hierarchies are v2.
+4. ~~**Compliance regime.**~~ **Decided 2026-06-01: SOC2-friendly defaults, GDPR-compatible.** No content logging by default (`OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT` all off). 90-day event retention. At-rest encryption mandatory (mount Postgres + ClickHouse data volumes on LUKS / equivalent; documented in DEPLOYMENT.md when written). `OTEL_LOG_RAW_API_BODIES` is **compile-time-gated**, not a runtime toggle — default builds cannot store raw API bodies. Orgs with HIPAA / specific-regulatory needs configure additional Collector-side redaction (§9). The doc warns enabling raw bodies "implies consent to everything the other flags would reveal" — we treat that warning as binding.
+5. **Skill distribution mechanism.** Default: HTTP-pull from `cc-agent`. Optional: Git-tracked source (M6+). Bundled-in-image is always available. M5 ships the thin one-shot script path so enforcement works without the daemon.
+6. **Prompt/output retention policy.** See decision #4. Org admin can selectively enable `OTEL_LOG_USER_PROMPTS` / `OTEL_LOG_TOOL_DETAILS` per-managed-settings group with audit. `OTEL_LOG_RAW_API_BODIES` requires a custom build.
 7. **Tempo / traces in v1?** Default: included but disabled in compose. Org enables via `.env` switch.
 8. **`cc-agent` distribution.** GitHub releases (signed binaries) + Homebrew + apt/yum repos. v1 ships GitHub releases only.
 9. **Grafana included by default?** Recommendation: yes, included but read-only and behind the same OIDC auth. Power users get raw queries without us owning their dashboard quality.
@@ -529,10 +596,14 @@ These are listed in priority order. The reviewer should flag any of these where 
 |---|---|
 | **Anthropic changes the OTEL schema.** The whole design hangs on the metric/event names being stable. | Schema is stable enough that Anthropic publishes it as a public doc. The OTel Collector config absorbs renames (relabeling). The web layer queries by metric name; changes are localized to two files. |
 | **Cowork OTEL turns out to differ from Claude Code OTEL in undocumented ways.** | The screenshot we have shows the same config fields. Any divergence is an integration discovery during M3 (multi-user dashboard) when real Cowork events flow in. Mitigation: build M3 against synthetic events for both surfaces first. |
-| **`cc-agent` cross-platform packaging is a quagmire.** | Bundle as a single signed Python script per OS via `pyoxidizer` or `shiv`, distributed via GitHub releases. Defer Homebrew/apt/yum to v1.1. |
+| **Collector outage = ingest gap = audit-trail hole.** Design advertises a "complete queryable audit trail" (§1). If the collector is down, where do events go? | Open question for **M1 confirmation**: does Anthropic retry Cowork server-side deliveries when our endpoint is unreachable? Claude Code client-side OTLP buffer is bounded (SDK default). Mitigation paths: (a) run two collector replicas behind a load balancer with shared storage; (b) Collector-side disk-spool exporter as fallback. Pick after M1 measurement. |
+| **Caddy is a SPOF for both TLS and OIDC.** Caddy down = nobody authenticates, nobody hits the dashboard. | Single-instance acceptable for v1 ≤500-user scale. Document a `caddy` warm-spare pattern (second host with rsync'd config + on-call DNS flip) for orgs that need it. |
+| **Postgres is a SPOF for auth, skills, and audit_log.** Postgres down = no logins, no governance writes, no audit record of admin actions. | Single-instance acceptable for v1. The OLTP working set is small enough that nightly `pg_dump` + warm-standby on a second host is sufficient; document the restore drill. ClickHouse + Prometheus telemetry continues to flow even with Postgres down (read-only browse possible if Caddy can cache OIDC sessions). |
+| **Prometheus cardinality explosion** from `session.id` label (default `OTEL_METRICS_INCLUDE_SESSION_ID=true`). 500 users × dozens of sessions/day = millions of stale time series. The toggle exists for Claude Code managed-settings but **does not exist on the Cowork surface** (§6). | Drop `session.id` from metrics — but not events — via Collector `attributes` processor `metric_statements`. Events retain the label for join-back to traces; metrics shed it. Document this as a recommended default in the M1 collector config. |
+| **`cc-agent` cross-platform packaging is a quagmire.** | Bundle as a single signed Python script per OS via `pyoxidizer` or `shiv`, distributed via GitHub releases. Defer Homebrew/apt/yum to v1.1. M5 ships a one-shot script that bypasses packaging entirely until M6. |
 | **OIDC integration testing.** Each provider's behavior diverges. | Standardize on OIDC Discovery + ForwardAuth. Test matrix: Authentik, Keycloak, mock-oidc-server. Customer-specific behavior surfaces during their pilot, not ours. |
 | **Skill governance UX is a UX cliff.** Approval workflows that take >2 clicks die in production. | Single-click approve, inline reject-with-reason, batched approval queue. Pattern after GitHub PR review, not Jira workflow. |
-| **OTEL volume at 500 users overwhelms Postgres or ClickHouse.** | Defaults assume ~10 events/user/min. ClickHouse handles 10⁶/s on commodity hardware. Postgres only stores OLTP (slow). Bottleneck is the OTel Collector itself; bump to multiple collector instances behind a load balancer if needed. |
+| **OTEL ingest throughput.** Real shape: 500 users × ~10 events/min ≈ 83 events/s. ClickHouse handles 10⁶/s — four orders of magnitude headroom. Throughput is **not** the risk; cardinality is (above). | n/a — non-issue, retained for the record. |
 | **Anthropic ships their own dashboard, obsoleting this.** | Probability low — their reference repo is explicitly a starter kit, not a product. Mitigation: this design wraps the reference, not competes with it. If Anthropic ships a polished dashboard, ours becomes "this plus skills governance + branding + custom panels." |
 
 ---
@@ -548,4 +619,4 @@ This design is grounded in three sources, all cited in [`REFERENCES.md`](./REFER
 
 Every architectural claim in this document traces to one of those four sources, our prior single-user `command-centre` build, or an explicitly-marked open decision.
 
-The reviewer (see [`REVIEW_BRIEF.md`](./REVIEW_BRIEF.md)) is expected to check that the architecture is consistent with the cited sources, and to flag anywhere this document outpaces its evidence.
+This document has been through one round of independent agent review (the 12 findings filed as GitHub issues #1–#12, all addressed in the commit that produced this revision).

@@ -1,8 +1,8 @@
-# claude-cowork-observability
+# claude-fleet-observability
 
 **Status: Design stage. No code yet. This repo holds the design for review before any build begins.**
 
-An enterprise observability + governance plane for Anthropic Claude Code and Claude Desktop (Cowork) deployments. One Docker Compose stack, one OTLP endpoint, one dashboard, one skill-governance pipeline — covering every member of an organization's Claude usage.
+An enterprise observability + governance plane for Anthropic Claude products across an org's developer fleet — Claude Code (CLI / VS Code / SDK) and Claude Desktop (Cowork). One Docker Compose stack, one OTLP endpoint, one dashboard, one skill-governance pipeline — covering every member of an organization's Claude usage.
 
 ## What's in this repo
 
@@ -10,7 +10,6 @@ An enterprise observability + governance plane for Anthropic Claude Code and Cla
 |---|---|
 | [`DESIGN.md`](./DESIGN.md) | The comprehensive design. **Start here.** Architecture, data flow, schema, identity, skills, branding, deployment, milestones. |
 | [`REFERENCES.md`](./REFERENCES.md) | Verbatim quotes + links to the source-of-truth Anthropic documentation that grounds every claim in DESIGN.md. |
-| [`REVIEW_BRIEF.md`](./REVIEW_BRIEF.md) | Instructions for an independent agent reviewing this design before implementation. **Read this if you are the reviewer.** |
 
 ## TL;DR for skimmers
 
