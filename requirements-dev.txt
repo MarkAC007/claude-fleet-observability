@@ -29,3 +29,10 @@ ruff==0.8.4
 
 # Config parsing for compose / collector tests
 pyyaml==6.0.2
+
+# cc-agent build chain (M6) — used by tests/test_cc_agent_build.py + the
+# release workflow's build step. Not a server runtime dep.
+shiv==1.0.8
+
+# Pydantic v2 — agent's body schemas.
+pydantic==2.10.4
