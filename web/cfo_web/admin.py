@@ -18,7 +18,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 
 from cfo_web.audit_log import get_audit_log_store
-from cfo_web.managed_settings import OS_PATHS, generate
+from cfo_web.managed_settings import OS_PATHS, generate, render_install_script
 from cfo_web.settings_store import (
     DEFAULT_OTLP_ENDPOINT,
     DEFAULT_OTLP_PROTOCOL,
@@ -125,5 +125,21 @@ def download_managed_settings(request: Request, os: str) -> Response:
         media_type="application/json",
         headers={
             "Content-Disposition": 'attachment; filename="managed-settings.json"',
+        },
+    )
+
+
+@router.get("/managed-settings/install-script")
+def install_script(request: Request, os: str) -> Response:
+    _require_admin(request)
+    _validated_os(os)
+    blob = generate(get_telemetry_settings_store().get())
+    script = render_install_script(blob, os)
+    filename = "install-managed-settings.ps1" if os == "windows" else "install-managed-settings.sh"
+    return Response(
+        content=script,
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
         },
     )

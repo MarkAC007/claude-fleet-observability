@@ -56,3 +56,46 @@ def os_path(os: str) -> str:
     if os not in OS_PATHS:
         raise ValueError(f"unknown os: {os!r}; expected one of {sorted(OS_PATHS)}")
     return OS_PATHS[os]
+
+
+def _bash_install_script(blob_json: str, path: str) -> str:
+    # Use a heredoc so the JSON payload (with double-quotes) is embedded
+    # without escaping. `chmod 0600` so the file's secret (OTLP bearer
+    # token) is not world-readable.
+    return f"""#!/usr/bin/env bash
+set -euo pipefail
+target='{path}'
+sudo mkdir -p "$(dirname "$target")"
+sudo tee "$target" >/dev/null <<'CFO_MANAGED_SETTINGS_EOF'
+{blob_json}
+CFO_MANAGED_SETTINGS_EOF
+sudo chmod 0600 "$target"
+echo "wrote managed-settings.json to $target"
+"""
+
+
+def _powershell_install_script(blob_json: str, path: str) -> str:
+    # PowerShell here-string `@'...'@` is a single-quoted multi-line literal,
+    # so the JSON's double-quotes don't need escaping. icacls strips inherited
+    # permissions and grants SYSTEM + Administrators read/write only.
+    return rf"""$ErrorActionPreference = 'Stop'
+$target = '{path}'
+New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+$payload = @'
+{blob_json}
+'@
+Set-Content -Path $target -Value $payload -Encoding utf8
+icacls $target /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)"
+Write-Host "wrote managed-settings.json to $target"
+"""
+
+
+def render_install_script(blob: dict, os: str) -> str:
+    """Render the bash or PowerShell installer for `blob` targeting `os`."""
+    import json as _json
+
+    path = os_path(os)
+    body = _json.dumps(blob, indent=2, sort_keys=True)
+    if os in ("macos", "linux"):
+        return _bash_install_script(body, path)
+    return _powershell_install_script(body, path)
