@@ -42,6 +42,14 @@
         reverse_proxy web:8000
     }
 
+    # M7: /api/brand is the unauthenticated bootstrap endpoint — the SPA
+    # fetches it before any session exists and the server-rendered login
+    # page consumes it during render. Exact-match handle (not /api/* — that
+    # would unintentionally widen all of /api/ to anon).
+    handle /api/brand {
+        reverse_proxy web:8000
+    }
+
     handle {
         forward_auth web:8000 {
             uri /auth/forward

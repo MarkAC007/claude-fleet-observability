@@ -10,7 +10,7 @@
 #   2. final   (python:3.12-slim, pinned) — installs Python deps, COPYs the
 #      Python source + SPA dist + bundled skills together. Single image.
 
-FROM node:20-slim@sha256:bac8ff0b5302b06924a5e288fb4ceecef9c8bb0bb92515985d2efdc3a2447052 AS ui-build
+FROM node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 AS ui-build
 
 WORKDIR /ui
 

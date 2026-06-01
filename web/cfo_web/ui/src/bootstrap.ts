@@ -46,4 +46,6 @@ async function loadBrand(): Promise<void> {
 }
 
 await loadBrand();
-await import("./main.tsx");
+await import("./main");
+
+export {};
