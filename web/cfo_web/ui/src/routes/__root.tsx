@@ -63,6 +63,23 @@ function AdminNav({ role }: { role: Role }) {
       <Link to="/admin/redaction" className="hover:text-zinc-200">
         Redaction
       </Link>
+      <Link to="/admin/skills" className="hover:text-zinc-200">
+        Skills
+      </Link>
+      <Link to="/admin/mcp" className="hover:text-zinc-200">
+        MCP allowlist
+      </Link>
+    </nav>
+  );
+}
+
+function CatalogNav({ role }: { role: Role }) {
+  if (role !== "admin" && role !== "member" && role !== "viewer") return null;
+  return (
+    <nav className="flex items-center gap-4 px-6 py-2 border-b border-zinc-900 text-xs uppercase tracking-wide text-zinc-500">
+      <Link to="/me/skills" className="hover:text-zinc-200">
+        My skills
+      </Link>
     </nav>
   );
 }
@@ -73,6 +90,7 @@ function RootShell() {
   const routerState = useRouterState();
   const pathname = routerState.location.pathname;
   const onAdminRoute = pathname.startsWith("/admin");
+  const onMeRoute = pathname.startsWith("/me");
 
   return (
     <div className="min-h-screen">
@@ -87,7 +105,10 @@ function RootShell() {
         </div>
       </header>
       <AdminNav role={role} />
-      {!onAdminRoute && <FilterBar role={role} spec={spec} onChange={setSpec} />}
+      <CatalogNav role={role} />
+      {!onAdminRoute && !onMeRoute && (
+        <FilterBar role={role} spec={spec} onChange={setSpec} />
+      )}
       <main className="px-6 py-6">
         <Outlet context={{ spec, role }} />
       </main>
