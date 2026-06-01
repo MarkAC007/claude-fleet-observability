@@ -36,12 +36,21 @@ def test_compose_services_unchanged():
 def test_web_service_still_builds_from_local_path():
     data = yaml.safe_load(COMPOSE.read_text())
     web = data["services"]["web"]
-    assert "build" in web, "web service must `build:` from ./web"
-    # `build:` can be a string ("./web") or a dict ({context: ./web}).
+    assert "build" in web, "web service must `build:` locally"
+    # `build:` can be a string ("./web"), a dict ({context: ./web}), or
+    # M5's repo-root context + web/Dockerfile pair.
     if isinstance(web["build"], str):
-        assert web["build"] == "./web"
+        ctx = web["build"]
+        dockerfile = ""
     else:
-        assert web["build"].get("context") == "./web"
+        ctx = web["build"].get("context", "")
+        dockerfile = web["build"].get("dockerfile", "")
+    legacy = ctx == "./web"
+    repo_root = ctx in (".", "./") and "web/Dockerfile" in dockerfile
+    assert legacy or repo_root, (
+        f"web build must use ./web context OR root context + web/Dockerfile; "
+        f"got context={ctx!r} dockerfile={dockerfile!r}"
+    )
 
 
 def test_caddy_still_owns_host_port_7780():

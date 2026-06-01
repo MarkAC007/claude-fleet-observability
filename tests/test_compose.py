@@ -61,9 +61,22 @@ def test_every_image_is_pinned():
 def test_web_service_builds_from_local_dockerfile_and_exposes_8000():
     web = _load()["services"]["web"]
     build = web.get("build")
-    assert build, "web must build: ./web"
-    build_ctx = build if isinstance(build, str) else build.get("context", "")
-    assert "./web" in build_ctx or build_ctx == "./web", f"web build context unexpected: {build_ctx}"
+    assert build, "web must build the local Dockerfile"
+    if isinstance(build, str):
+        build_ctx = build
+        dockerfile = ""
+    else:
+        build_ctx = build.get("context", "")
+        dockerfile = build.get("dockerfile", "")
+    # M5 shifted to repo-root context with `dockerfile: web/Dockerfile`.
+    # M2-M4 used `./web` as the context. Either is acceptable as long as
+    # the Dockerfile is the one in `./web/`.
+    legacy_ctx = build_ctx in ("./web", "web", "./web/")
+    new_ctx_with_dockerfile = build_ctx in (".", "./") and "web/Dockerfile" in dockerfile
+    assert legacy_ctx or new_ctx_with_dockerfile, (
+        f"web build must use ./web context OR root context + web/Dockerfile; "
+        f"got context={build_ctx!r} dockerfile={dockerfile!r}"
+    )
     expose = [str(p) for p in web.get("expose", [])]
     assert "8000" in expose, f"web must expose 8000 (not publish); expose={expose}"
     # Host-port publish for web is forbidden — Caddy is the only public surface.

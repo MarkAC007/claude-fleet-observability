@@ -22,9 +22,10 @@ def test_from_is_pinned_python_3_12_slim():
 
 def test_uses_glob_copy_not_enumerated():
     text = _text()
-    # Glob COPY for app source: `COPY cfo_web/*.py /app/cfo_web/`
-    assert re.search(r"^\s*COPY\s+cfo_web/\*\.py\s+/app/cfo_web/", text, re.MULTILINE), (
-        "web/Dockerfile must `COPY cfo_web/*.py /app/cfo_web/` (glob, not enumerated). "
+    # M5: build context shifted to repo root, so COPY paths now have a
+    # `web/` prefix. The glob discipline is unchanged.
+    assert re.search(r"^\s*COPY\s+\S*cfo_web/\*\.py\s+/app/cfo_web/", text, re.MULTILINE), (
+        "web/Dockerfile must `COPY <ctx>cfo_web/*.py /app/cfo_web/` (glob, not enumerated). "
         "Enumeration breaks when a new module lands — followup learning."
     )
 
@@ -41,7 +42,7 @@ def test_installs_requirements_before_app_copy():
     req_pos = text.find("requirements.txt")
     src_pos = text.find("cfo_web/*.py")
     assert req_pos != -1, "must reference requirements.txt"
-    assert src_pos != -1, "must COPY cfo_web/*.py"
+    assert src_pos != -1, "must COPY <ctx>cfo_web/*.py"
     assert req_pos < src_pos, "deps install must come before app COPY for cache reuse"
 
 
