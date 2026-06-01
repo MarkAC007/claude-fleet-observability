@@ -19,6 +19,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 
 from cfo_web.audit_log import get_audit_log_store
+from cfo_web.cowork_config import render as render_cowork_config
 from cfo_web.managed_settings import OS_PATHS, generate, render_install_script
 from cfo_web.settings_store import (
     DEFAULT_OTLP_ENDPOINT,
@@ -128,6 +129,12 @@ def download_managed_settings(request: Request, os: str) -> Response:
             "Content-Disposition": 'attachment; filename="managed-settings.json"',
         },
     )
+
+
+@router.get("/cowork-config")
+def cowork_config(request: Request) -> dict:
+    _require_admin(request)
+    return render_cowork_config(get_telemetry_settings_store().get())
 
 
 @router.get("/managed-settings.json")
