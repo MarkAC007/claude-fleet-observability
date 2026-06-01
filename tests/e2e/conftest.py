@@ -7,12 +7,9 @@ The stack must already be up on http://localhost:${CFO_HOST_HTTP_PORT}
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
-import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
 import pytest
 

@@ -20,8 +20,6 @@ the bearer can't authenticate to the manifest, governance has no teeth.
 
 from __future__ import annotations
 
-import os
-import shutil
 import subprocess
 import sys
 import time
