@@ -20,6 +20,7 @@ from typing import Iterable
 from fastapi import APIRouter, Body, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from cfo_web.audit_log import get_audit_log_store
 from cfo_web.skill_bundle import BundledSkill
 from cfo_web.skills_store import (
     Skill,
@@ -145,4 +146,90 @@ def create_draft(
         description=payload.description,
         manifest_json={"files": []},
     )
-    return _skill_to_dict(skill)
+    body = _skill_to_dict(skill)
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="skills_registry.create_draft",
+        target_type="skills_registry",
+        target_id=str(skill.id),
+        before_json=None,
+        after_json=body,
+    )
+    return body
+
+
+class RejectIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(..., min_length=1)
+
+
+def _transition(
+    request: Request,
+    skill_id: int,
+    action: str,
+    *,
+    require_body_reason: bool = False,
+    reject_body: RejectIn | None = None,
+) -> dict:
+    _require_admin(request)
+    store = get_skills_store()
+    cur = store.get(skill_id)
+    if cur is None:
+        raise HTTPException(404, detail=f"skill id={skill_id} not found")
+    before = _skill_to_dict(cur)
+    actor = _actor_user_id(request)
+    try:
+        if action == "submit":
+            new = store.submit(skill_id, actor_user_id=actor)
+        elif action == "approve":
+            new = store.approve(skill_id, actor_user_id=actor)
+        elif action == "reject":
+            assert reject_body is not None
+            new = store.reject(skill_id, actor_user_id=actor, reason=reject_body.reason)
+        elif action == "revise":
+            new = store.revise(skill_id, actor_user_id=actor)
+        elif action == "deprecate":
+            new = store.deprecate(skill_id, actor_user_id=actor)
+        else:
+            raise HTTPException(404, detail=f"unknown transition {action}")
+    except ValueError as exc:
+        raise HTTPException(409, detail=str(exc)) from exc
+    after = _skill_to_dict(new)
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action=f"skills_registry.{action}",
+        target_type="skills_registry",
+        target_id=str(skill_id),
+        before_json=before,
+        after_json=after,
+    )
+    return after
+
+
+@router.post("/registry/{skill_id}/submit")
+def submit_skill(request: Request, skill_id: int) -> dict:
+    return _transition(request, skill_id, "submit")
+
+
+@router.post("/registry/{skill_id}/approve")
+def approve_skill(request: Request, skill_id: int) -> dict:
+    return _transition(request, skill_id, "approve")
+
+
+@router.post("/registry/{skill_id}/reject")
+def reject_skill(
+    request: Request,
+    skill_id: int,
+    payload: RejectIn = Body(...),
+) -> dict:
+    return _transition(request, skill_id, "reject", reject_body=payload)
+
+
+@router.post("/registry/{skill_id}/revise")
+def revise_skill(request: Request, skill_id: int) -> dict:
+    return _transition(request, skill_id, "revise")
+
+
+@router.post("/registry/{skill_id}/deprecate")
+def deprecate_skill(request: Request, skill_id: int) -> dict:
+    return _transition(request, skill_id, "deprecate")
