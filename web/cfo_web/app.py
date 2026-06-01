@@ -28,6 +28,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pathlib import Path
 
 from cfo_web.admin import router as admin_router
+from cfo_web.agent_api import router as agent_router
 from cfo_web.local_auth import (
     get_local_store,
     seed_bootstrap_admin,
@@ -79,6 +80,7 @@ app = FastAPI(title="claude-fleet-observability — web", lifespan=lifespan)
 app.include_router(admin_router)
 app.include_router(skills_router)
 app.include_router(mcp_router)
+app.include_router(agent_router)
 
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
 
