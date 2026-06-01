@@ -3,7 +3,7 @@
 # FastAPI dashboard backend. Owns the OIDC + ForwardAuth + session flow and the
 # scope_to_user() query injector. Single base = python:3.12-slim pinned.
 
-FROM python:3.12-slim@sha256:034724ef64585eeb0a82e94e1ad84d2573b27a764a30bd1ad79e3b34d7e34dca
+FROM python:3.12-slim@sha256:090ba77e2958f6af52a5341f788b50b032dd4ca28377d2893dcf1ecbdfdfe203
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

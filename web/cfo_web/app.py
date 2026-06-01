@@ -21,10 +21,15 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
+from cfo_web.local_auth import (
+    get_local_store,
+    seed_bootstrap_admin,
+    verify_password,
+)
 from cfo_web.oidc import fetch_discovery, load_config, make_pkce_pair, make_state_token
 from cfo_web.users import get_user_store, upsert_from_claims
 
@@ -43,7 +48,8 @@ SESSION_MAX_AGE = 60 * 60 * 12  # 12h
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Bootstrap admin seeding + DB pool init land in later steps.
+    # Idempotent bootstrap. No-op when CFO_BOOTSTRAP_ADMIN_* env vars are unset.
+    seed_bootstrap_admin(get_user_store(), get_local_store())
     yield
 
 
@@ -56,9 +62,35 @@ def healthz() -> dict[str, bool]:
 
 
 @app.get("/auth/forward")
-def auth_forward() -> JSONResponse:
-    """Caddy ForwardAuth target. 401 by default — session validation lands in step 10."""
-    return JSONResponse({"error": "unauthenticated"}, status_code=401)
+def auth_forward(request: Request) -> Response:
+    """Caddy ForwardAuth target.
+
+    Validates the signed session cookie and returns 200 + X-Auth-* headers that
+    Caddy copies into the upstream request. Missing / tampered / expired cookie
+    → 401, which Caddy turns into a redirect to /auth/login.
+    """
+    blob = request.cookies.get(SESSION_COOKIE)
+    if not blob:
+        return JSONResponse({"error": "unauthenticated"}, status_code=401)
+    try:
+        payload = json.loads(_session_signer().loads(blob, max_age=SESSION_MAX_AGE))
+    except (BadSignature, ValueError):
+        return JSONResponse({"error": "invalid_session"}, status_code=401)
+
+    user_id = payload.get("user_id")
+    if user_id is None:
+        return JSONResponse({"error": "invalid_session"}, status_code=401)
+    row = get_user_store().get(user_id)
+    if row is None:
+        return JSONResponse({"error": "unknown_user"}, status_code=401)
+
+    headers = {
+        "X-Auth-User-Id": str(row.id),
+        "X-Auth-Role": row.role,
+        "X-Auth-Account-Uuid": row.account_uuid or "",
+        "X-Auth-Enduser-Id": row.enduser_id or "",
+    }
+    return Response(status_code=200, headers=headers)
 
 
 @app.get("/auth/login")
@@ -170,3 +202,41 @@ def auth_callback(request: Request) -> Response:
     )
     resp.delete_cookie("cfo_oidc_state")
     return resp
+
+
+def _issue_session(user_row, redirect_to: str = "/") -> Response:
+    session_payload = json.dumps(
+        {
+            "user_id": user_row.id,
+            "role": user_row.role,
+            "account_uuid": user_row.account_uuid,
+            "enduser_id": user_row.enduser_id,
+        }
+    )
+    session_blob = _session_signer().dumps(session_payload)
+    resp = RedirectResponse(url=redirect_to, status_code=302)
+    resp.set_cookie(
+        SESSION_COOKIE,
+        session_blob,
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        samesite="Lax",
+    )
+    return resp
+
+
+@app.post("/auth/local")
+def auth_local(email: str = Form(...), password: str = Form(...)) -> Response:
+    """Local-account fallback for the bootstrap admin (DESIGN §5)."""
+    norm = email.strip().lower()
+    locals_ = get_local_store()
+    record = locals_.find_by_email_normalized(norm)
+    if record is None:
+        # Don't disclose existence — constant-time-ish 401.
+        return JSONResponse({"error": "invalid_credentials"}, status_code=401)
+    if not verify_password(password, record.password_hash):
+        return JSONResponse({"error": "invalid_credentials"}, status_code=401)
+    user_row = get_user_store().get(record.user_id)
+    if user_row is None:
+        return JSONResponse({"error": "user_record_missing"}, status_code=500)
+    return _issue_session(user_row, redirect_to="/")

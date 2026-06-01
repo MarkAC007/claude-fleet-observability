@@ -1,8 +1,18 @@
-# claude-fleet-observability — Caddy (M1)
+# claude-fleet-observability — Caddy (M2)
 #
-# Plain HTTP on :7780 — no TLS in M1 (Anti: in plan). TLS + OIDC ForwardAuth
-# land in M2. Reverse-proxies the OTLP-HTTP receiver paths to the collector
-# and answers /healthz directly so the runs_end_to_end gate has a probe.
+# Plain HTTP on :7780 (no TLS until M9). Two pipelines through the same front
+# door:
+#
+#   * /healthz → 200 directly (runs_end_to_end probe; unauthenticated).
+#   * /v1/*    → otel-collector (OTLP ingest; auth via org-shared bearer in
+#                OTLP headers, NOT via dashboard OIDC). DESIGN §5.1.
+#   * /auth/*  → web:8000 directly (must bypass forward_auth — otherwise
+#                /auth/login would loop into itself).
+#   * /*       → forward_auth web:8000 (gate via /auth/forward) then
+#                reverse_proxy web:8000. Caddy copies X-Auth-* headers.
+#
+# All routes are wrapped in `handle {}` because handle is mutually exclusive
+# — that's how /healthz and /v1/* bypass the forward_auth catch-all.
 
 {
     auto_https off
@@ -12,11 +22,23 @@
 :7780 {
     encode gzip
 
-    respond /healthz 200
+    handle /healthz {
+        respond 200
+    }
 
-    # OTLP-HTTP receivers live on otel-collector:4318. Caddy forwards the raw
-    # protobuf/json body straight through.
-    reverse_proxy /v1/logs* otel-collector:4318
-    reverse_proxy /v1/metrics* otel-collector:4318
-    reverse_proxy /v1/traces* otel-collector:4318
+    handle /v1/* {
+        reverse_proxy otel-collector:4318
+    }
+
+    handle /auth/* {
+        reverse_proxy web:8000
+    }
+
+    handle {
+        forward_auth web:8000 {
+            uri /auth/forward
+            copy_headers X-Auth-User-Id X-Auth-Role X-Auth-Account-Uuid X-Auth-Enduser-Id
+        }
+        reverse_proxy web:8000
+    }
 }

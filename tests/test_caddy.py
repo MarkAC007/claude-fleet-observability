@@ -14,22 +14,92 @@ def test_listens_on_7780():
     assert re.search(r":7780\s*\{", _text()), "Caddyfile must declare a `:7780 {` site block"
 
 
-def test_proxies_otlp_logs_to_collector_4318():
-    assert re.search(
-        r"reverse_proxy\s+/v1/logs\*?\s+otel-collector:4318", _text()
-    ), "Caddy must reverse_proxy /v1/logs* to otel-collector:4318"
-
-
-def test_proxies_otlp_metrics_to_collector_4318():
-    assert re.search(
-        r"reverse_proxy\s+/v1/metrics\*?\s+otel-collector:4318", _text()
-    ), "Caddy must reverse_proxy /v1/metrics* to otel-collector:4318"
-
-
-def test_healthz_responds_200():
-    assert re.search(r"respond\s+/healthz\s+200", _text()), (
-        "Caddyfile must `respond /healthz 200` so runs_end_to_end has a probe"
+def test_proxies_otlp_to_collector_4318():
+    """OTLP paths reach the collector. Allow both top-level `reverse_proxy /v1/logs*`
+    and `handle /v1/*  { reverse_proxy otel-collector:4318 }` forms — M2 moved to
+    the second so handle's mutual-exclusion bypasses forward_auth."""
+    text = _text()
+    has_handle_block = re.search(
+        r"handle\s+/v1/\*?\s*\{[^}]*reverse_proxy\s+otel-collector:4318",
+        text,
+        re.DOTALL,
     )
+    has_topflat_logs = re.search(
+        r"reverse_proxy\s+/v1/logs\*?\s+otel-collector:4318", text
+    )
+    assert has_handle_block or has_topflat_logs, (
+        "Caddy must route /v1/* (logs/metrics/traces) to otel-collector:4318"
+    )
+
+
+def test_healthz_returns_200():
+    """Allow either `respond /healthz 200` top-level OR `handle /healthz { respond 200 }`."""
+    text = _text()
+    flat = re.search(r"respond\s+/healthz\s+200", text)
+    blocky = re.search(
+        r"handle\s+/healthz\s*\{[^}]*respond\s+200", text, re.DOTALL
+    )
+    assert flat or blocky, (
+        "Caddyfile must answer /healthz with 200 so runs_end_to_end has a probe"
+    )
+
+
+def test_forward_auth_block_targets_web_auth_forward():
+    """M2: every non-/healthz, non-/v1/*, non-/auth/* request goes through
+    forward_auth against web:8000/auth/forward."""
+    text = _text()
+    assert re.search(r"forward_auth\s+web:8000\b", text), (
+        "Caddyfile must wire forward_auth to web:8000"
+    )
+    assert re.search(r"uri\s+/auth/forward", text), (
+        "forward_auth block must `uri /auth/forward`"
+    )
+
+
+def test_forward_auth_copies_auth_headers():
+    """X-Auth-* headers Caddy lifts from /auth/forward into the upstream."""
+    text = _text()
+    m = re.search(r"copy_headers\s+([^\n}]+)", text)
+    assert m, "forward_auth must `copy_headers …`"
+    listed = m.group(1)
+    for h in (
+        "X-Auth-User-Id",
+        "X-Auth-Role",
+        "X-Auth-Account-Uuid",
+        "X-Auth-Enduser-Id",
+    ):
+        assert h in listed, f"copy_headers missing {h}; got: {listed}"
+
+
+def test_auth_paths_bypass_forward_auth():
+    """/auth/* must NOT loop through forward_auth (would be infinite)."""
+    text = _text()
+    assert re.search(
+        r"handle\s+/auth/\*\s*\{[^}]*reverse_proxy\s+web:8000",
+        text,
+        re.DOTALL,
+    ), "Caddyfile must `handle /auth/* { reverse_proxy web:8000 }` to bypass forward_auth"
+
+
+def test_otlp_paths_not_behind_forward_auth():
+    """The /v1/* OTLP receiver paths stay unauthenticated (org-shared bearer
+    in OTLP headers is the auth surface there, NOT the dashboard OIDC)."""
+    text = _text()
+    # Strip comments so we only inspect live directives.
+    live = "\n".join(ln.split("#", 1)[0] for ln in text.splitlines())
+    # forward_auth must not appear inside a `handle /v1/...` block.
+    bad = re.search(
+        r"handle\s+/v1/[^\{]*\{[^}]*forward_auth", live, re.DOTALL
+    )
+    assert not bad, "OTLP /v1/* paths must not be behind forward_auth"
+    # The /v1/* routing must still exist — either as a top-level matcher or
+    # as a `handle /v1/*` block. (M2 moved to the second form so the handle's
+    # mutual-exclusion semantics bypass the catch-all forward_auth handler.)
+    handle_v1 = re.search(
+        r"handle\s+/v1/\*?\s*\{[^}]*reverse_proxy\s+otel-collector", live, re.DOTALL
+    )
+    flat_v1 = re.search(r"reverse_proxy\s+/v1/", live)
+    assert handle_v1 or flat_v1, "OTLP /v1/* must still be routed to otel-collector"
 
 
 def test_no_tls_directives_in_m1():
