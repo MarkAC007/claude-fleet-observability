@@ -16,9 +16,11 @@ from __future__ import annotations
 import os
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Iterable
 
 from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from cfo_web.audit_log import get_audit_log_store
@@ -423,3 +425,31 @@ def manifest(
         "grace_days": grace,
         "skills": out_entries,
     }
+
+
+def _bundle_root() -> Path:
+    return Path(os.environ.get("CFO_SKILL_BUNDLE_ROOT", "/app/skill-bundle"))
+
+
+@router.get("/content/{name}/{version}/{file_path:path}")
+def content(
+    request: Request,
+    name: str,
+    version: str,
+    file_path: str,
+) -> FileResponse:
+    _require_agent_bearer(request)
+    skill = get_skills_store().get_by_name_version(name, version)
+    if skill is None:
+        raise HTTPException(404, detail=f"unknown skill {name}@{version}")
+
+    tier_dir = _bundle_root() / skill.requirement / skill.name
+    candidate = (tier_dir / file_path).resolve()
+    try:
+        # Anti: reject any path that escapes the skill tier dir.
+        candidate.relative_to(tier_dir.resolve())
+    except ValueError as exc:
+        raise HTTPException(400, detail="path traversal rejected") from exc
+    if not candidate.exists() or not candidate.is_file():
+        raise HTTPException(404, detail=f"file not found: {file_path}")
+    return FileResponse(candidate, media_type="application/octet-stream")
