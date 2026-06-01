@@ -6,16 +6,30 @@ API surface (DESIGN §11):
 - /api/skills/manifest        — bearer-auth reconciler endpoint
 - /api/skills/content/...     — bearer-auth content streaming
 
-Endpoints land incrementally in subsequent steps; this module currently
-exposes `seed_bundle()` for the lifespan call site.
+Endpoints land incrementally; admin/lifecycle endpoints share the same
+`_require_admin` / `_actor_user_id` helpers as the M4 admin router so the
+audit_log pattern (before/after JSON) is identical.
 """
 
 from __future__ import annotations
 
+from dataclasses import asdict, is_dataclass
+from datetime import datetime
 from typing import Iterable
 
+from fastapi import APIRouter, Body, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+
 from cfo_web.skill_bundle import BundledSkill
-from cfo_web.skills_store import SkillsRegistryStore
+from cfo_web.skills_store import (
+    Skill,
+    SkillsRegistryStore,
+    get_skills_store,
+)
+
+
+_ALLOWED_REQUIREMENT = frozenset({"mandatory", "recommended"})
+_ALLOWED_STATUS_FILTER = frozenset({"draft", "review", "approved", "rejected", "deprecated"})
 
 
 def seed_bundle(
@@ -44,3 +58,91 @@ def seed_bundle(
             description=b.description,
             manifest_json=manifest_json,
         )
+
+
+router = APIRouter(prefix="/api/skills")
+
+
+def _require_admin(request: Request) -> None:
+    role = request.headers.get("x-auth-role", "viewer")
+    if role != "admin":
+        raise HTTPException(status_code=403, detail="admin role required")
+
+
+def _actor_user_id(request: Request) -> int | None:
+    raw = request.headers.get("x-auth-user-id")
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def _role(request: Request) -> str:
+    return request.headers.get("x-auth-role", "viewer")
+
+
+def _skill_to_dict(s: Skill) -> dict:
+    d = asdict(s) if is_dataclass(s) else dict(s.__dict__)
+    # Serialise datetimes -> ISO strings; Path / set don't appear on Skill.
+    for k, v in list(d.items()):
+        if isinstance(v, datetime):
+            d[k] = v.isoformat()
+    return d
+
+
+class DraftSkillIn(BaseModel):
+    """POST body for creating a draft skill. `extra='forbid'` keeps cosign
+    signatures (M6), client-supplied status / id, and any future M6 fields
+    out of the M5 surface."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1)
+    version: str = Field(..., min_length=1)
+    requirement: str
+    description: str = ""
+
+
+@router.get("/registry")
+def list_registry(request: Request, status: str | None = None) -> dict:
+    role = _role(request)
+    store = get_skills_store()
+    rows: list[Skill]
+    if role == "admin":
+        if status is not None and status not in _ALLOWED_STATUS_FILTER:
+            raise HTTPException(422, detail=f"unknown status {status!r}")
+        rows = store.list(status=status)
+    else:
+        # Member / viewer: only `approved` rows visible; status query param
+        # is honoured only when it's already 'approved' (anything else
+        # silently narrows to nothing).
+        if status not in (None, "approved"):
+            rows = []
+        else:
+            rows = store.list(status="approved")
+    return {"skills": [_skill_to_dict(r) for r in rows]}
+
+
+@router.post("/registry", status_code=201)
+def create_draft(
+    request: Request,
+    payload: DraftSkillIn = Body(...),
+) -> dict:
+    _require_admin(request)
+    if payload.requirement not in _ALLOWED_REQUIREMENT:
+        raise HTTPException(
+            422,
+            detail=f"requirement must be one of {sorted(_ALLOWED_REQUIREMENT)}",
+        )
+    actor = _actor_user_id(request)
+    skill = get_skills_store().create_draft(
+        name=payload.name,
+        version=payload.version,
+        requirement=payload.requirement,
+        owner_user_id=actor,
+        description=payload.description,
+        manifest_json={"files": []},
+    )
+    return _skill_to_dict(skill)
