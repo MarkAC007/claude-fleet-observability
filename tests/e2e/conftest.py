@@ -7,11 +7,17 @@ The stack must already be up on http://localhost:${CFO_HOST_HTTP_PORT}
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def pytest_collection_modifyitems(config, items):
@@ -36,3 +42,87 @@ def screenshots_dir() -> Path:
     d = Path(__file__).resolve().parent / "_screenshots"
     d.mkdir(exist_ok=True)
     return d
+
+
+def _docker_exec_authorize(authorize_url: str) -> str:
+    """Resolve a mock-oidc:8080/authorize redirect from inside the compose
+    network. Returns the Location header (= /auth/callback?code=...&state=...).
+
+    Mirrors the existing M3 e2e_oidc_login workaround: mock-oidc is not
+    exposed on the host network, so the host-running test driver
+    (httpx / Playwright) cannot follow the redirect directly. Running
+    httpx INSIDE the web container reaches mock-oidc over the docker
+    DNS alias.
+    """
+    py = (
+        "import httpx,sys;"
+        f"r=httpx.get({authorize_url!r},follow_redirects=False);"
+        "sys.stdout.write(r.headers.get('location',''))"
+    )
+    out = subprocess.run(
+        ["docker", "compose", "exec", "-T", "web", "python", "-c", py],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if out.returncode != 0:
+        raise RuntimeError(
+            f"docker exec authorize failed: stdout={out.stdout!r} stderr={out.stderr!r}"
+        )
+    loc = out.stdout.strip()
+    if not loc.startswith("http://localhost"):
+        raise RuntimeError(f"authorize redirect missing callback: {loc!r}")
+    return loc
+
+
+@pytest.fixture(scope="session")
+def admin_session(live_url: str):
+    """Pre-baked Playwright BrowserContext logged in as the first mock-oidc user.
+
+    Walks the full OIDC flow once: gets the state cookie via /auth/login/oidc,
+    follows the /authorize redirect through the docker network, navigates to
+    the resulting /auth/callback URL with the state cookie present, and yields
+    a BrowserContext that already carries cfo_session.
+
+    The mock-oidc user is configured in compose.yaml as
+    `alice@example.com` with role=admin (groups: ["admins"]).
+    """
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        ctx = browser.new_context(base_url=live_url)
+        ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=live_url)
+        try:
+            # 1. /auth/login/oidc — fetch without following redirects so the
+            #    chromium DNS layer never tries to resolve mock-oidc. The
+            #    response Set-Cookie lands in the context's cookie jar
+            #    automatically; the Location is the /authorize URL we need.
+            resp = ctx.request.get(
+                f"{live_url}/auth/login/oidc", max_redirects=0
+            )
+            assert resp.status in (302, 307), resp.text()
+            location = resp.headers.get("location", "")
+            assert location.startswith("http://mock-oidc:8080/authorize"), location
+
+            # 2. Follow the /authorize redirect via docker exec — mock-oidc
+            #    is only reachable on the compose network. The response
+            #    Location is /auth/callback?code=...&state=... on the cfo
+            #    origin, so the browser CAN navigate to it.
+            callback_url = _docker_exec_authorize(location)
+
+            # 3. Now navigate Playwright to the callback. The cfo_oidc_state
+            #    cookie is already in the ctx cookie jar from step 1, so
+            #    /auth/callback validates state + mints cfo_session.
+            page = ctx.new_page()
+            page.goto(callback_url, wait_until="networkidle")
+            cookies = ctx.cookies(live_url)
+            assert any(c["name"] == "cfo_session" for c in cookies), (
+                f"cfo_session not set after login flow; cookies={cookies}"
+            )
+            page.close()
+            yield ctx
+        finally:
+            ctx.close()
+            browser.close()
