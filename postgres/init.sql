@@ -110,3 +110,37 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS user_sessions_expires_at_idx ON user_sessions (expires_at);
+
+-- M4: single-row source-of-truth for managed-settings.json generation.
+-- The admin UI mutates this row; download / install-script / cc-agent-write
+-- endpoints all render from it. RAW_API_BODIES is intentionally NOT a column
+-- — that flag is compile-time gated per DESIGN §9 and must never become a
+-- runtime toggle.
+CREATE TABLE IF NOT EXISTS telemetry_settings (
+    id                  INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    log_user_prompts    BOOLEAN NOT NULL DEFAULT FALSE,
+    log_tool_details    BOOLEAN NOT NULL DEFAULT FALSE,
+    log_tool_content    BOOLEAN NOT NULL DEFAULT FALSE,
+    otlp_endpoint       TEXT NOT NULL DEFAULT 'https://collector.example.com',
+    otlp_protocol       TEXT NOT NULL DEFAULT 'http/json' CHECK (otlp_protocol IN ('grpc', 'http/json', 'http/protobuf')),
+    otlp_headers        TEXT NOT NULL DEFAULT '',
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_by_user_id  BIGINT REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- M4: collector-redaction config-builder rules. Enumerated `surface` and
+-- `action` keep user input out of the rendered YAML (renderer maps each
+-- closed-set tuple to a hard-coded processor template). Every mutation
+-- writes an audit_log row; the `redaction.apply` action writes a fingerprint.
+CREATE TABLE IF NOT EXISTS redaction_rules (
+    id                  BIGSERIAL PRIMARY KEY,
+    surface             TEXT NOT NULL CHECK (surface IN ('cowork', 'claude_code', 'both')),
+    action              TEXT NOT NULL CHECK (action IN ('drop', 'hash', 'redact', 'sample')),
+    target_attr         TEXT NOT NULL,
+    pattern             TEXT,
+    active              BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by_user_id  BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS redaction_rules_active_idx ON redaction_rules (active);
