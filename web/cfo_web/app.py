@@ -1,0 +1,172 @@
+"""FastAPI app entrypoint — claude-fleet-observability dashboard backend (M2).
+
+Wires:
+  /healthz                — unauthenticated liveness probe (used by Caddy / runs_end_to_end)
+  /auth/forward           — Caddy ForwardAuth target; 200 on session, 401 otherwise
+  /auth/login             — OIDC kickoff (302 to provider authorize URL)
+  /auth/callback          — OIDC code exchange + user provisioning
+  /auth/local             — local-account fallback login (bootstrap admin)
+  /                       — placeholder dashboard root (panels land in M3)
+
+Routes land incrementally across M2 steps 5–14. Hot-path is one Postgres SELECT
+by id on /auth/forward; session is a stateless signed cookie.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from contextlib import asynccontextmanager
+from urllib.parse import urlencode
+
+import httpx
+import jwt
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+from cfo_web.oidc import fetch_discovery, load_config, make_pkce_pair, make_state_token
+from cfo_web.users import get_user_store, upsert_from_claims
+
+
+def _state_signer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(os.environ["CFO_SESSION_SECRET"], salt="oidc-state")
+
+
+def _session_signer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(os.environ["CFO_SESSION_SECRET"], salt="cfo-session")
+
+
+SESSION_COOKIE = "cfo_session"
+SESSION_MAX_AGE = 60 * 60 * 12  # 12h
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Bootstrap admin seeding + DB pool init land in later steps.
+    yield
+
+
+app = FastAPI(title="claude-fleet-observability — web", lifespan=lifespan)
+
+
+@app.get("/healthz")
+def healthz() -> dict[str, bool]:
+    return {"ok": True}
+
+
+@app.get("/auth/forward")
+def auth_forward() -> JSONResponse:
+    """Caddy ForwardAuth target. 401 by default — session validation lands in step 10."""
+    return JSONResponse({"error": "unauthenticated"}, status_code=401)
+
+
+@app.get("/auth/login")
+def auth_login(_request: Request) -> RedirectResponse:
+    """Kick off the OIDC code flow: fetch discovery, build authorize URL with
+    PKCE + state, set a signed state cookie, 302 to the provider."""
+    cfg = load_config()
+    discovery = fetch_discovery(cfg.issuer)
+    verifier, challenge = make_pkce_pair()
+    state = make_state_token()
+
+    params = {
+        "response_type": "code",
+        "client_id": cfg.client_id,
+        "redirect_uri": cfg.redirect_uri,
+        "scope": "openid email profile",
+        "state": state,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+    }
+    location = f"{discovery['authorization_endpoint']}?{urlencode(params)}"
+
+    signer = _state_signer()
+    blob = signer.dumps(json.dumps({"state": state, "verifier": verifier}))
+    resp = RedirectResponse(url=location, status_code=302)
+    resp.set_cookie(
+        "cfo_oidc_state",
+        blob,
+        max_age=600,
+        httponly=True,
+        samesite="Lax",
+    )
+    return resp
+
+
+@app.get("/auth/callback")
+def auth_callback(request: Request) -> Response:
+    cfg = load_config()
+    discovery = fetch_discovery(cfg.issuer)
+
+    blob = request.cookies.get("cfo_oidc_state")
+    if not blob:
+        return JSONResponse({"error": "missing state cookie"}, status_code=400)
+    try:
+        state_data = json.loads(_state_signer().loads(blob, max_age=600))
+    except (BadSignature, ValueError):
+        return JSONResponse({"error": "bad state cookie"}, status_code=400)
+
+    qp = request.query_params
+    if qp.get("state") != state_data["state"]:
+        return JSONResponse({"error": "state mismatch"}, status_code=400)
+    code = qp.get("code")
+    if not code:
+        return JSONResponse({"error": "missing code"}, status_code=400)
+
+    token_resp = httpx.post(
+        discovery["token_endpoint"],
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": cfg.redirect_uri,
+            "client_id": cfg.client_id,
+            "client_secret": cfg.client_secret,
+            "code_verifier": state_data["verifier"],
+        },
+        timeout=10.0,
+    )
+    if token_resp.status_code != 200:
+        return JSONResponse(
+            {"error": "token_exchange_failed", "detail": token_resp.text},
+            status_code=502,
+        )
+    id_token = token_resp.json()["id_token"]
+
+    jwks_doc = httpx.get(discovery["jwks_uri"], timeout=5.0).json()
+    # Pick the JWK whose kid matches the token header.
+    unverified_header = jwt.get_unverified_header(id_token)
+    kid = unverified_header.get("kid")
+    jwk = next(
+        (k for k in jwks_doc["keys"] if k.get("kid") == kid), jwks_doc["keys"][0]
+    )
+    public_key = jwt.algorithms.RSAAlgorithm.from_jwk(jwk)
+    claims = jwt.decode(
+        id_token,
+        public_key,
+        algorithms=["RS256"],
+        audience=cfg.client_id,
+        issuer=cfg.issuer,
+    )
+
+    user_row = upsert_from_claims(get_user_store(), claims, cfg)
+
+    session_payload = json.dumps(
+        {
+            "user_id": user_row.id,
+            "role": user_row.role,
+            "account_uuid": user_row.account_uuid,
+            "enduser_id": user_row.enduser_id,
+        }
+    )
+    session_blob = _session_signer().dumps(session_payload)
+    resp = RedirectResponse(url="/", status_code=302)
+    resp.set_cookie(
+        SESSION_COOKIE,
+        session_blob,
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        samesite="Lax",
+    )
+    resp.delete_cookie("cfo_oidc_state")
+    return resp

@@ -8,7 +8,16 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 COMPOSE = REPO / "compose.yaml"
 
-EXPECTED_SERVICES = {"otel-collector", "prometheus", "clickhouse", "postgres", "caddy"}
+EXPECTED_SERVICES = {
+    "otel-collector",
+    "prometheus",
+    "clickhouse",
+    "postgres",
+    "caddy",
+    # M2 additions
+    "web",
+    "mock-oidc",
+}
 
 
 def _load():
@@ -23,16 +32,21 @@ def test_services_match_expected_set():
 
 
 def test_no_out_of_scope_services():
+    # M2 admits web + mock-oidc; redis/tempo/grafana remain deferred.
     services = set(_load().get("services", {}).keys())
-    forbidden = {"web", "redis", "tempo", "grafana", "fastapi"}
+    forbidden = {"redis", "tempo", "grafana"}
     leaked = services & forbidden
-    assert not leaked, f"M1 forbids these services: {leaked}"
+    assert not leaked, f"M2 forbids these services: {leaked}"
 
 
 def test_every_image_is_pinned():
+    # web + mock-oidc are built from local Dockerfiles (no image: key); those
+    # are pinned at the FROM line — covered by test_web_dockerfile / test_mock_oidc_dockerfile.
     services = _load().get("services", {})
     unpinned = []
     for name, svc in services.items():
+        if "build" in svc and "image" not in svc:
+            continue
         image = svc.get("image", "")
         if not image:
             unpinned.append((name, "no image"))
@@ -42,6 +56,38 @@ def test_every_image_is_pinned():
         elif not re.search(r":[\w][\w.\-]+$", image):
             unpinned.append((name, image))
     assert not unpinned, f"unpinned images: {unpinned}"
+
+
+def test_web_service_builds_from_local_dockerfile_and_exposes_8000():
+    web = _load()["services"]["web"]
+    build = web.get("build")
+    assert build, "web must build: ./web"
+    build_ctx = build if isinstance(build, str) else build.get("context", "")
+    assert "./web" in build_ctx or build_ctx == "./web", f"web build context unexpected: {build_ctx}"
+    expose = [str(p) for p in web.get("expose", [])]
+    assert "8000" in expose, f"web must expose 8000 (not publish); expose={expose}"
+    # Host-port publish for web is forbidden — Caddy is the only public surface.
+    assert not web.get("ports"), f"web must NOT publish host ports; ports={web.get('ports')}"
+
+
+def test_mock_oidc_service_builds_from_local_dockerfile():
+    moidc = _load()["services"]["mock-oidc"]
+    build = moidc.get("build")
+    assert build, "mock-oidc must build: ./mock-oidc"
+    build_ctx = build if isinstance(build, str) else build.get("context", "")
+    assert "./mock-oidc" in build_ctx or build_ctx == "./mock-oidc", f"mock-oidc build context: {build_ctx}"
+    expose = [str(p) for p in moidc.get("expose", [])]
+    assert "8080" in expose, f"mock-oidc must expose 8080; expose={expose}"
+    assert not moidc.get("ports"), f"mock-oidc must NOT publish host ports; ports={moidc.get('ports')}"
+
+
+def test_web_depends_on_postgres_and_mock_oidc():
+    web = _load()["services"]["web"]
+    deps = web.get("depends_on") or {}
+    if isinstance(deps, list):
+        deps = {d: {} for d in deps}
+    assert "postgres" in deps, f"web must depend on postgres; depends_on={deps}"
+    assert "mock-oidc" in deps, f"web must depend on mock-oidc; depends_on={deps}"
 
 
 def test_caddy_publishes_host_port_7780():
