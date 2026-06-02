@@ -8,9 +8,17 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route as RootRoute } from "./routes/__root";
 import { Route as IndexRoute } from "./routes/index";
+import { Route as AdminTelemetryRoute } from "./routes/admin.telemetry";
+import { Route as AdminCoworkRoute } from "./routes/admin.cowork";
+import { Route as AdminRedactionRoute } from "./routes/admin.redaction";
 import "./index.css";
 
-const routeTree = RootRoute.addChildren([IndexRoute]);
+const routeTree = RootRoute.addChildren([
+  IndexRoute,
+  AdminTelemetryRoute,
+  AdminCoworkRoute,
+  AdminRedactionRoute,
+]);
 const router = createRouter({
   routeTree,
   history: createMemoryHistory({ initialEntries: ["/"] }),

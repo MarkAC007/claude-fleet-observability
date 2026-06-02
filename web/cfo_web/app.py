@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pathlib import Path
 
+from cfo_web.admin import router as admin_router
 from cfo_web.local_auth import (
     get_local_store,
     seed_bootstrap_admin,
@@ -65,6 +66,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="claude-fleet-observability — web", lifespan=lifespan)
+app.include_router(admin_router)
 
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
 

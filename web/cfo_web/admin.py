@@ -1,0 +1,293 @@
+"""M4 admin endpoints — /api/admin/* router.
+
+All routes require role=admin via X-Auth-Role (injected by Caddy ForwardAuth
+from the signed session cookie). Members and viewers get 403 — not 404 — so
+the admin surface remains a visible class per DESIGN §5.
+
+Endpoints land incrementally across M4 steps; the router is wired into
+`cfo_web.app` once per step.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os as _os
+from dataclasses import asdict
+from pathlib import Path
+
+from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from cfo_web.audit_log import get_audit_log_store
+from cfo_web.cowork_config import render as render_cowork_config
+from cfo_web.managed_settings import OS_PATHS, generate, render_install_script
+from cfo_web.redaction_render import render as render_redaction_overlay
+from cfo_web.settings_store import (
+    ALLOWED_ACTIONS,
+    ALLOWED_SURFACES,
+    DEFAULT_OTLP_ENDPOINT,
+    DEFAULT_OTLP_PROTOCOL,
+    TelemetrySettings,
+    get_redaction_rules_store,
+    get_telemetry_settings_store,
+)
+
+_ALLOWED_PROTOCOLS = frozenset({"grpc", "http/json", "http/protobuf"})
+
+
+class RedactionRuleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    surface: str = Field(..., min_length=1)
+    action: str = Field(..., min_length=1)
+    target_attr: str = Field(..., min_length=1)
+    pattern: str | None = None
+
+
+class TelemetrySettingsIn(BaseModel):
+    """Strict-schema input — `model_config(extra='forbid')` ensures no
+    foreign keys (notably any raw-bodies toggle) sneak into the row."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    log_user_prompts: bool = False
+    log_tool_details: bool = False
+    log_tool_content: bool = False
+    otlp_endpoint: str = DEFAULT_OTLP_ENDPOINT
+    otlp_protocol: str = DEFAULT_OTLP_PROTOCOL
+    otlp_headers: str = ""
+
+
+router = APIRouter(prefix="/api/admin")
+
+
+def _require_admin(request: Request) -> None:
+    role = request.headers.get("x-auth-role", "viewer")
+    if role != "admin":
+        raise HTTPException(status_code=403, detail="admin role required")
+
+
+def _actor_user_id(request: Request) -> int | None:
+    raw = request.headers.get("x-auth-user-id")
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+@router.get("/telemetry-settings")
+def get_telemetry_settings(request: Request) -> dict:
+    _require_admin(request)
+    row = get_telemetry_settings_store().get()
+    return asdict(row)
+
+
+@router.put("/telemetry-settings")
+def put_telemetry_settings(
+    request: Request,
+    payload: TelemetrySettingsIn = Body(...),
+) -> dict:
+    _require_admin(request)
+    if payload.otlp_protocol not in _ALLOWED_PROTOCOLS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"otlp_protocol must be one of {sorted(_ALLOWED_PROTOCOLS)}",
+        )
+
+    store = get_telemetry_settings_store()
+    before = store.get()
+    new = TelemetrySettings(
+        log_user_prompts=payload.log_user_prompts,
+        log_tool_details=payload.log_tool_details,
+        log_tool_content=payload.log_tool_content,
+        otlp_endpoint=payload.otlp_endpoint,
+        otlp_protocol=payload.otlp_protocol,
+        otlp_headers=payload.otlp_headers,
+    )
+    actor = _actor_user_id(request)
+    after = store.update(new, actor_user_id=actor)
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="telemetry_settings.update",
+        target_type="telemetry_settings",
+        target_id="1",
+        before_json=asdict(before),
+        after_json=asdict(after),
+    )
+    return asdict(after)
+
+
+def _validated_os(os_param: str) -> str:
+    if os_param not in OS_PATHS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"os must be one of {sorted(OS_PATHS)}",
+        )
+    return os_param
+
+
+@router.get("/managed-settings/download")
+def download_managed_settings(request: Request, os: str) -> Response:
+    _require_admin(request)
+    _validated_os(os)
+    blob = generate(get_telemetry_settings_store().get())
+    payload = json.dumps(blob, indent=2, sort_keys=True).encode("utf-8")
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="managed-settings.json"',
+        },
+    )
+
+
+@router.get("/cowork-config")
+def cowork_config(request: Request) -> dict:
+    _require_admin(request)
+    return render_cowork_config(get_telemetry_settings_store().get())
+
+
+def _rule_to_dict(rule) -> dict:
+    return {
+        "id": rule.id,
+        "surface": rule.surface,
+        "action": rule.action,
+        "target_attr": rule.target_attr,
+        "pattern": rule.pattern,
+        "active": rule.active,
+        "created_by_user_id": rule.created_by_user_id,
+    }
+
+
+@router.get("/redaction/rules")
+def list_redaction_rules(request: Request) -> dict:
+    _require_admin(request)
+    rules = get_redaction_rules_store().list_active()
+    return {"rules": [_rule_to_dict(r) for r in rules]}
+
+
+@router.post("/redaction/rules", status_code=201)
+def create_redaction_rule(
+    request: Request,
+    payload: RedactionRuleIn = Body(...),
+) -> dict:
+    _require_admin(request)
+    if payload.surface not in ALLOWED_SURFACES:
+        raise HTTPException(422, detail=f"surface must be one of {sorted(ALLOWED_SURFACES)}")
+    if payload.action not in ALLOWED_ACTIONS:
+        raise HTTPException(422, detail=f"action must be one of {sorted(ALLOWED_ACTIONS)}")
+
+    actor = _actor_user_id(request)
+    rule = get_redaction_rules_store().create(
+        surface=payload.surface,
+        action=payload.action,
+        target_attr=payload.target_attr,
+        pattern=payload.pattern,
+        created_by_user_id=actor,
+    )
+    body = _rule_to_dict(rule)
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="redaction_rules.create",
+        target_type="redaction_rules",
+        target_id=str(rule.id),
+        before_json=None,
+        after_json=body,
+    )
+    return body
+
+
+_DEFAULT_OVERLAY_PATH = Path("/etc/otelcol/redaction-overlay.yaml")
+
+
+def _overlay_path() -> Path:
+    override = _os.environ.get("CFO_REDACTION_OVERLAY_PATH")
+    if override:
+        return Path(override)
+    return _DEFAULT_OVERLAY_PATH
+
+
+@router.get("/redaction/preview")
+def redaction_preview(request: Request) -> Response:
+    _require_admin(request)
+    rules = get_redaction_rules_store().list_active()
+    text = render_redaction_overlay(rules)
+    return Response(content=text, media_type="application/yaml")
+
+
+@router.post("/redaction/apply")
+def redaction_apply(request: Request) -> dict:
+    _require_admin(request)
+    rules = get_redaction_rules_store().list_active()
+    text = render_redaction_overlay(rules)
+    sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    path = _overlay_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+    actor = _actor_user_id(request)
+    payload = {"sha256": sha256, "pending_restart": True, "path": str(path)}
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="redaction.apply",
+        target_type="otel_collector_overlay",
+        target_id=str(path),
+        before_json=None,
+        after_json=payload,
+    )
+    return payload
+
+
+@router.delete("/redaction/rules/{rule_id}", status_code=204)
+def delete_redaction_rule(request: Request, rule_id: int) -> Response:
+    _require_admin(request)
+    store = get_redaction_rules_store()
+    before = store.get(rule_id)
+    if before is None:
+        raise HTTPException(404, detail=f"redaction_rule id={rule_id} not found")
+    actor = _actor_user_id(request)
+    after = store.deactivate(rule_id, actor_user_id=actor)
+    get_audit_log_store().append(
+        actor_user_id=actor,
+        action="redaction_rules.delete",
+        target_type="redaction_rules",
+        target_id=str(rule_id),
+        before_json=_rule_to_dict(before),
+        after_json=_rule_to_dict(after),
+    )
+    return Response(status_code=204)
+
+
+@router.get("/managed-settings.json")
+def managed_settings_json(request: Request) -> Response:
+    """cc-agent reconciler endpoint — same JSON, ETag for cache validation."""
+    _require_admin(request)
+    blob = generate(get_telemetry_settings_store().get())
+    payload = json.dumps(blob, indent=2, sort_keys=True).encode("utf-8")
+    etag = '"' + hashlib.sha256(payload).hexdigest() + '"'
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers={"ETag": etag},
+    )
+
+
+@router.get("/managed-settings/install-script")
+def install_script(request: Request, os: str) -> Response:
+    _require_admin(request)
+    _validated_os(os)
+    blob = generate(get_telemetry_settings_store().get())
+    script = render_install_script(blob, os)
+    filename = "install-managed-settings.ps1" if os == "windows" else "install-managed-settings.sh"
+    return Response(
+        content=script,
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )

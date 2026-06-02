@@ -2,6 +2,7 @@ import {
   createRootRoute,
   Outlet,
   Link,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FilterSpec, Role } from "../lib/api";
@@ -49,9 +50,30 @@ function FilterBar({
   );
 }
 
+function AdminNav({ role }: { role: Role }) {
+  if (role !== "admin") return null;
+  return (
+    <nav className="flex items-center gap-4 px-6 py-2 border-b border-zinc-900 text-xs uppercase tracking-wide text-zinc-500">
+      <Link to="/admin/telemetry" className="hover:text-zinc-200">
+        Telemetry settings
+      </Link>
+      <Link to="/admin/cowork" className="hover:text-zinc-200">
+        Cowork OTLP
+      </Link>
+      <Link to="/admin/redaction" className="hover:text-zinc-200">
+        Redaction
+      </Link>
+    </nav>
+  );
+}
+
 function RootShell() {
   const role = readRoleFromCookieOrFallback();
   const [spec, setSpec] = useState<FilterSpec>({});
+  const routerState = useRouterState();
+  const pathname = routerState.location.pathname;
+  const onAdminRoute = pathname.startsWith("/admin");
+
   return (
     <div className="min-h-screen">
       <header className="border-b border-zinc-900">
@@ -64,7 +86,8 @@ function RootShell() {
           </div>
         </div>
       </header>
-      <FilterBar role={role} spec={spec} onChange={setSpec} />
+      <AdminNav role={role} />
+      {!onAdminRoute && <FilterBar role={role} spec={spec} onChange={setSpec} />}
       <main className="px-6 py-6">
         <Outlet context={{ spec, role }} />
       </main>
