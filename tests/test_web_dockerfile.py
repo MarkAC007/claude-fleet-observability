@@ -10,13 +10,16 @@ def _text():
     return DOCKERFILE.read_text()
 
 
-def test_from_is_pinned_python_3_12_slim():
-    # Look for a FROM with a pinned tag/digest. python:3.12-slim with @sha256: is the pin.
+def test_from_is_pinned_python_slim():
+    # Look for a FROM python:<N>-slim with a sha256 digest pin. The exact major
+    # is intentionally not asserted so Dependabot can bump python without
+    # tripping this anti; the pinning discipline (must include @sha256) is the
+    # load-bearing part.
     text = _text()
-    m = re.search(r"^\s*FROM\s+python:3\.12-slim[@:][\w.\-:]+", text, re.MULTILINE)
-    assert m, "web/Dockerfile must FROM python:3.12-slim pinned by digest or tag"
+    m = re.search(r"^\s*FROM\s+python:\d+(?:\.\d+)?-slim[@:][\w.\-:]+", text, re.MULTILINE)
+    assert m, "web/Dockerfile must FROM python:<N>-slim pinned by digest or tag"
     assert "@sha256:" in m.group(0), (
-        "web/Dockerfile must pin python:3.12-slim by digest (@sha256:...) — tag-only is unpinned"
+        "web/Dockerfile must pin python:<N>-slim by digest (@sha256:...) — tag-only is unpinned"
     )
 
 
@@ -50,11 +53,14 @@ def test_installs_requirements_before_app_copy():
 
 
 def test_has_multi_stage_with_node_builder():
-    """M3 adds a Node 20 build stage that produces the SPA dist/."""
+    """Multi-stage Dockerfile has a node-based SPA build stage named
+    ui-build. The node major is not pinned in the anti so Dependabot can
+    bump it; the structural shape (FROM node:<N> AS ui-build) is what
+    matters."""
     text = _text()
     assert re.search(
-        r"^\s*FROM\s+node:20[\w.\-:@]*\s+AS\s+ui-build", text, re.MULTILINE
-    ), "web/Dockerfile must declare a Node 20 build stage named `ui-build`"
+        r"^\s*FROM\s+node:\d+[\w.\-:@]*\s+AS\s+ui-build", text, re.MULTILINE
+    ), "web/Dockerfile must declare a `FROM node:<N>… AS ui-build` build stage"
 
 
 def test_spa_npmrc_copied_before_npm_ci():
