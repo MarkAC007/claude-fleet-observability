@@ -1,0 +1,87 @@
+-- claude-fleet-observability — Postgres OLTP schema (M1)
+--
+-- Single-org design: no tenant_id anywhere. Identity join key is
+-- account_uuid (OAuth) OR enduser_id (non-OAuth). DESIGN §4 / §5.
+
+CREATE TABLE IF NOT EXISTS users (
+    id                  BIGSERIAL PRIMARY KEY,
+    oidc_subject        TEXT UNIQUE,
+    account_uuid        TEXT UNIQUE,
+    enduser_id          TEXT UNIQUE,
+    email               TEXT,
+    email_normalized    TEXT,
+    display_name        TEXT,
+    team                TEXT,
+    role                TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member', 'viewer')),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at        TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS users_email_normalized_idx ON users (email_normalized);
+
+CREATE TABLE IF NOT EXISTS skills_registry (
+    id                  BIGSERIAL PRIMARY KEY,
+    name                TEXT NOT NULL,
+    version             TEXT NOT NULL,
+    status              TEXT NOT NULL CHECK (status IN ('draft', 'review', 'approved', 'rejected', 'deprecated')),
+    source              TEXT NOT NULL CHECK (source IN ('bundled', 'uploaded', 'git')),
+    owner_user_id       BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    description         TEXT,
+    manifest_json       JSONB,
+    signature           TEXT,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    approved_at         TIMESTAMPTZ,
+    approved_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    UNIQUE (name, version)
+);
+
+CREATE TABLE IF NOT EXISTS skill_deployments (
+    id                  BIGSERIAL PRIMARY KEY,
+    skill_id            BIGINT NOT NULL REFERENCES skills_registry(id) ON DELETE CASCADE,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    deployed_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deployed_version    TEXT NOT NULL,
+    status              TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'removed'))
+);
+
+CREATE TABLE IF NOT EXISTS mcp_allowlist (
+    id                  BIGSERIAL PRIMARY KEY,
+    server_name         TEXT NOT NULL UNIQUE,
+    allowed             BOOLEAN NOT NULL DEFAULT TRUE,
+    added_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    added_by_user_id    BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    notes               TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id                  BIGSERIAL PRIMARY KEY,
+    actor_user_id       BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    action              TEXT NOT NULL,
+    target_type         TEXT,
+    target_id           TEXT,
+    before_json         JSONB,
+    after_json          JSONB,
+    at                  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS audit_log_at_idx ON audit_log (at DESC);
+
+-- Single-row org branding. M7 will populate; in M1 the env-var path is canonical.
+CREATE TABLE IF NOT EXISTS brand (
+    id                  INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    org_name            TEXT,
+    logo_url            TEXT,
+    favicon_url         TEXT,
+    primary_hex         TEXT,
+    accent_hex          TEXT,
+    custom_css          TEXT
+);
+
+CREATE TABLE IF NOT EXISTS cc_agent_tokens (
+    id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash          TEXT NOT NULL UNIQUE,
+    issued_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at        TIMESTAMPTZ,
+    revoked_at          TIMESTAMPTZ
+);

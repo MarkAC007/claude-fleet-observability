@@ -1,0 +1,70 @@
+# OTel Collector — claude-fleet-observability M1
+#
+# Adopts Anthropic's reference compose (REFERENCES §5) and extends with:
+#   - a logs pipeline exporting to ClickHouse (events table claude_events)
+#   - a metrics pipeline with an `attributes` processor that drops session.id
+#     and user.email from labels (DESIGN §16 cardinality mitigation, §9 PII).
+#     The processor is wired ONLY into the metrics pipeline; events keep these
+#     fields so dashboards can pivot on session.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s
+    send_batch_size: 1024
+
+  # §16 cardinality mitigation. Scoped to the metrics pipeline only.
+  # Events retain session.id for join-back to traces; metrics shed it.
+  # OTel collector requires `<type>/<name>` for non-default-named processors.
+  attributes/drop_high_cardinality_for_metrics:
+    actions:
+      - action: delete
+        key: session.id
+      - action: delete
+        key: user.email
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Sanitised metric labels become Prometheus labels.
+    resource_to_telemetry_conversion:
+      enabled: true
+
+  clickhouse:
+    endpoint: tcp://clickhouse:9000?dial_timeout=10s
+    database: ${env:CLICKHOUSE_DB}
+    username: ${env:CLICKHOUSE_USER}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    logs_table_name: claude_events
+    create_schema: false
+    ttl: 0
+    timeout: 10s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 300s
+
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [attributes/drop_high_cardinality_for_metrics, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [clickhouse]
