@@ -39,9 +39,9 @@ REQUIRED_KEYS = (
     "CLICKHOUSE_PASSWORD",
     "CLICKHOUSE_DB",
     "ORG_NAME",
-    "OIDC_ISSUER_URL",
-    "OIDC_CLIENT_ID",
-    "OIDC_CLIENT_SECRET",
+    "CFO_OIDC_ISSUER_URL",
+    "CFO_OIDC_CLIENT_ID",
+    "CFO_OIDC_CLIENT_SECRET",
 )
 
 
@@ -93,9 +93,9 @@ def _write_env(path: Path, issuer: str, *, omit: str | None = None) -> None:
         "CLICKHOUSE_PASSWORD": "cfo",
         "CLICKHOUSE_DB": "cfo",
         "ORG_NAME": "Test Co",
-        "OIDC_ISSUER_URL": issuer,
-        "OIDC_CLIENT_ID": "cfo",
-        "OIDC_CLIENT_SECRET": "secret",
+        "CFO_OIDC_ISSUER_URL": issuer,
+        "CFO_OIDC_CLIENT_ID": "cfo",
+        "CFO_OIDC_CLIENT_SECRET": "secret",
     }
     if omit:
         pairs.pop(omit)
