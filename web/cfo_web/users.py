@@ -42,6 +42,11 @@ class UserStore(Protocol):
     def get(self, user_id: int) -> UserRow | None: ...
     def insert(self, **fields: Any) -> UserRow: ...
     def update_role(self, user_id: int, role: str) -> None: ...
+    # Re-bind an existing user row to a new oidc_subject. Used by
+    # upsert_from_claims when the OIDC provider issues a new subject for an
+    # already-known email — avoids a duplicate users row keyed by the same
+    # normalized email (GH #32).
+    def update_oidc_subject(self, user_id: int, oidc_subject: str) -> None: ...
     def update_last_seen(self, user_id: int) -> None: ...
     def list_users(self) -> list[UserRow]: ...
 
@@ -74,6 +79,11 @@ class InMemoryUserStore:
             if r.email_normalized == email_normalized:
                 return r
         return None
+
+    def update_oidc_subject(self, user_id: int, oidc_subject: str) -> None:
+        row = self._rows.get(user_id)
+        if row is not None:
+            row.oidc_subject = oidc_subject
 
     def get(self, user_id: int) -> UserRow | None:
         return self._rows.get(user_id)
@@ -132,6 +142,24 @@ def upsert_from_claims(store: UserStore, claims: dict[str, Any], cfg: OidcConfig
         assert row is not None
         return row
 
+    email = claims.get("email")
+    email_normalized = email.lower() if email else None
+
+    # GH #32: before INSERTing, look for an existing row keyed by the
+    # normalized email. The previous flow always inserted when find_by_subject
+    # missed, so an OIDC provider that re-issued the subject for the same
+    # human created a duplicate users row sharing email_normalized. Re-bind
+    # the existing row's oidc_subject instead.
+    if email_normalized:
+        by_email = store.find_by_email_normalized(email_normalized)
+        if by_email is not None:
+            store.update_oidc_subject(by_email.id, sub)
+            store.update_role(by_email.id, role)
+            store.update_last_seen(by_email.id)
+            row = store.get(by_email.id)
+            assert row is not None
+            return row
+
     # Resolve the immutable telemetry-join key per DESIGN §5: account_uuid when
     # OAuth, else enduser_id. Exactly one is set.
     account_uuid = claims.get("account_uuid") or _nested(claims, "user", "account_uuid")
@@ -143,13 +171,12 @@ def upsert_from_claims(store: UserStore, claims: dict[str, Any], cfg: OidcConfig
     if account_uuid:
         enduser_id = None
 
-    email = claims.get("email")
     row = store.insert(
         oidc_subject=sub,
         account_uuid=account_uuid,
         enduser_id=enduser_id,
         email=email,
-        email_normalized=email.lower() if email else None,
+        email_normalized=email_normalized,
         display_name=claims.get("name"),
         role=role,
     )
@@ -231,6 +258,15 @@ class PgUserStore:
                 )
                 hit = cur.fetchone()
         return self._row_from_tuple(hit) if hit else None
+
+    def update_oidc_subject(self, user_id: int, oidc_subject: str) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE users SET oidc_subject = %s WHERE id = %s",
+                    (oidc_subject, user_id),
+                )
+            conn.commit()
 
     def get(self, user_id: int) -> UserRow | None:
         with self._connect() as conn:
