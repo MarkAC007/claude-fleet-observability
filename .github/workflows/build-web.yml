@@ -32,7 +32,7 @@ jobs:
       # + missing `../lib/api` import in src/routes/__root.tsx). Once the SPA
       # builds on main, drop continue-on-error so Dockerfile regressions gate.
       - name: Build web image (no push) — advisory
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: web/Dockerfile
