@@ -33,14 +33,31 @@ def test_proxies_otlp_to_collector_4318():
 
 
 def test_healthz_returns_200():
-    """Allow either `respond /healthz 200` top-level OR `handle /healthz { respond 200 }`."""
+    """Allow either `respond /healthz 200` top-level OR
+    `handle /healthz { ... respond <body|status> 200 }`."""
     text = _text()
     flat = re.search(r"respond\s+/healthz\s+200", text)
     blocky = re.search(
-        r"handle\s+/healthz\s*\{[^}]*respond\s+200", text, re.DOTALL
+        r"handle\s+/healthz\s*\{[^}]*respond\s+[^\n]*\b200\b", text, re.DOTALL
     )
     assert flat or blocky, (
         "Caddyfile must answer /healthz with 200 so runs_end_to_end has a probe"
+    )
+
+
+def test_healthz_returns_json_body():
+    """Regression for #33: the probe used to respond with an empty body.
+    Operators expect a typed JSON status payload (so the response can be
+    parsed and asserted against, not just status-code-checked)."""
+    text = _text()
+    block = re.search(r"handle\s+/healthz\s*\{([^}]*)\}", text, re.DOTALL)
+    assert block is not None, "no handle /healthz block in Caddyfile"
+    body = block.group(1)
+    assert "application/json" in body, (
+        "Caddyfile /healthz handler must set Content-Type to application/json (#33)"
+    )
+    assert re.search(r'"status"\s*:\s*"ok"', body), (
+        "Caddyfile /healthz handler must respond with a JSON status payload (#33)"
     )
 
 
