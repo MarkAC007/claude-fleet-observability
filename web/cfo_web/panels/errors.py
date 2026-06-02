@@ -24,7 +24,13 @@ def errors(
     spec = parse_query(params, store=store)
     spec = scope_to_filter(spec, ctx)
 
-    limit = max(1, min(int(params.get("limit", "50")), 200))
+    # Non-numeric limit values must NOT 500 — fall back to the default
+    # rather than blow up on a malformed query string.
+    try:
+        raw_limit = int(params.get("limit", "50"))
+    except (TypeError, ValueError):
+        raw_limit = 50
+    limit = max(1, min(raw_limit, 200))
 
     if spec.deny_all:
         return {"items": [], "total": 0, "by_type": [], "by_model": []}

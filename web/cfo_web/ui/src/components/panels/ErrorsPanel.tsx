@@ -37,9 +37,19 @@ export function ErrorsPanel({ spec }: { spec: FilterSpec }) {
           Errors
         </div>
         <div className="text-2xl font-semibold font-mono">
-          {q.isLoading ? "…" : total}
+          {q.isLoading
+            ? "…"
+            : q.isError
+              ? <span className="text-rose-400">err</span>
+              : total}
         </div>
       </div>
+
+      {q.isError && (
+        <div className="text-xs text-rose-400">
+          Failed to load — backend or auth issue.
+        </div>
+      )}
 
       {total > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

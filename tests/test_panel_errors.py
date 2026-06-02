@@ -27,18 +27,33 @@ def test_returns_recent_items_with_full_attrs():
             "status_code": "429",
         },
     ]
-    # Route by SQL fingerprint so each of the four ch.execute() calls in
-    # errors() gets its own canned response.
+    # Route by SQL fingerprint AND assert the event_names filter so a
+    # regression that drops `event_names=["api_error"]` from one of the
+    # four queries fails the test instead of silently falling through to
+    # the seed.
+    def _has_api_error(params: dict) -> bool:
+        return any("claude_code.api_error" == v for v in (params or {}).values())
+
     ch = InMemoryChClient(
         responses=[
-            (lambda sql, _p: "ORDER BY ts DESC" in sql, seed_items),
-            (lambda sql, _p: "SELECT COUNT(*)" in sql, [{"n": 7}]),
             (
-                lambda sql, _p: "attributes['error']" in sql and "GROUP BY" in sql,
+                lambda sql, p: "ORDER BY ts DESC" in sql and _has_api_error(p),
+                seed_items,
+            ),
+            (
+                lambda sql, p: "SELECT COUNT(*)" in sql and _has_api_error(p),
+                [{"n": 7}],
+            ),
+            (
+                lambda sql, p: "attributes['error']" in sql
+                and "GROUP BY" in sql
+                and _has_api_error(p),
                 [{"k": "rate_limit", "n": 5}, {"k": "timeout", "n": 2}],
             ),
             (
-                lambda sql, _p: "attributes['model']" in sql and "GROUP BY" in sql,
+                lambda sql, p: "attributes['model']" in sql
+                and "GROUP BY" in sql
+                and _has_api_error(p),
                 [{"k": "claude-opus-4-7", "n": 7}],
             ),
         ]
@@ -71,6 +86,21 @@ def test_limit_param_clamped():
     assert out["total"] == 0
     list_sql, _ = ch.queries[0]
     assert "LIMIT 200" in list_sql
+
+
+def test_limit_non_numeric_falls_back_to_default():
+    """Codex finding: int(params['limit']) on a non-numeric value used to
+    500. Should fall back to the default (50) instead."""
+    ch = InMemoryChClient(seed=[])
+    out = errors(
+        ctx=AuthCtx(role="admin"),
+        params={"limit": "abc"},
+        ch=ch,
+        store=_store(),
+    )
+    assert out["total"] == 0
+    list_sql, _ = ch.queries[0]
+    assert "LIMIT 50" in list_sql
 
 
 def test_deny_all_empty():

@@ -30,9 +30,19 @@ export function CostPanel({ spec }: { spec: FilterSpec }) {
           Cost
         </div>
         <div className="text-2xl font-semibold font-mono">
-          {q.isLoading ? "…" : fmtUsd.format(total)}
+          {q.isLoading
+            ? "…"
+            : q.isError
+              ? <span className="text-rose-400">err</span>
+              : fmtUsd.format(total)}
         </div>
       </div>
+
+      {q.isError && (
+        <div className="mt-2 text-xs text-rose-400">
+          Failed to load cost — backend or auth issue.
+        </div>
+      )}
 
       {top.length === 0 ? (
         <div className="mt-4 text-sm text-zinc-500">

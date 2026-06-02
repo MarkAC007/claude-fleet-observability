@@ -104,6 +104,7 @@ export function KpiRow({ spec }: { spec: FilterSpec }) {
     },
   ];
 
+  const errored = sum.isError;
   return (
     <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
       {tiles.map((t) => (
@@ -112,7 +113,13 @@ export function KpiRow({ spec }: { spec: FilterSpec }) {
             {t.label}
           </div>
           <div className="mt-1 text-2xl font-semibold font-mono">
-            {sum.isLoading ? "…" : t.value}
+            {sum.isLoading ? (
+              "…"
+            ) : errored ? (
+              <span className="text-rose-400 text-base">err</span>
+            ) : (
+              t.value
+            )}
           </div>
           <Sparkline values={t.series} />
         </div>
