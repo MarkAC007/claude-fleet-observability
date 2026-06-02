@@ -29,3 +29,43 @@ def test_inmemory_list_users_returns_ascending_by_id():
 
 def test_inmemory_list_users_empty_when_no_users():
     assert InMemoryUserStore().list_users() == []
+
+
+# --- UserStore.find_by_email_normalized (GH #30) ---
+
+
+def test_protocol_declares_find_by_email_normalized():
+    """Regression for #30: the filter parser called find_by_email_normalized
+    on the UserStore protocol, but only Protocol-declared in filters.py and
+    never required by UserStore itself. PgUserStore lacked the method, so
+    every email-shaped /api/sessions?user=alice@example.com 500'd in prod."""
+    assert hasattr(UserStore, "find_by_email_normalized"), (
+        "UserStore Protocol must declare find_by_email_normalized — see GH #30"
+    )
+    sig = inspect.signature(UserStore.find_by_email_normalized)
+    assert list(sig.parameters) == ["self", "email_normalized"]
+
+
+def test_inmemory_find_by_email_normalized_returns_match():
+    store = InMemoryUserStore()
+    row = store.insert(
+        account_uuid="acc_e",
+        email="erin@x.test",
+        email_normalized="erin@x.test",
+        display_name="Erin",
+        role="member",
+    )
+    hit = store.find_by_email_normalized("erin@x.test")
+    assert hit is not None and hit.id == row.id
+
+
+def test_inmemory_find_by_email_normalized_returns_none_on_miss():
+    store = InMemoryUserStore()
+    store.insert(
+        account_uuid="acc_e",
+        email="erin@x.test",
+        email_normalized="erin@x.test",
+        display_name="Erin",
+        role="member",
+    )
+    assert store.find_by_email_normalized("nobody@x.test") is None
