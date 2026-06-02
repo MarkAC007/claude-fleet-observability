@@ -30,9 +30,9 @@ from cfo_web.redaction_render import render as render_redaction_overlay
 from cfo_web.settings_store import (
     ALLOWED_ACTIONS,
     ALLOWED_SURFACES,
-    DEFAULT_OTLP_ENDPOINT,
     DEFAULT_OTLP_PROTOCOL,
     TelemetrySettings,
+    _default_otlp_endpoint,
     get_redaction_rules_store,
     get_telemetry_settings_store,
 )
@@ -65,7 +65,9 @@ class TelemetrySettingsIn(BaseModel):
     log_user_prompts: bool = False
     log_tool_details: bool = False
     log_tool_content: bool = False
-    otlp_endpoint: str = DEFAULT_OTLP_ENDPOINT
+    # Re-read env at request time so a partial PUT after an env change picks
+    # up the current default instead of the module-import-frozen one (#34).
+    otlp_endpoint: str = Field(default_factory=_default_otlp_endpoint)
     otlp_protocol: str = DEFAULT_OTLP_PROTOCOL
     otlp_headers: str = ""
 

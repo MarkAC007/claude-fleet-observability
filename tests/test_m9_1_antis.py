@@ -66,19 +66,28 @@ def test_requirements_txt_byte_identical():
 
 
 INIT_SQL_SHA256 = (
-    "0ef8d76f19cca8b48c31482a2720fc3ca08f21a59e8fa36e31a3d5beb2ec0132"
+    # Bumped 2026-06-02 for the GH #34 column-default fix on
+    # telemetry_settings.otlp_endpoint: the placeholder
+    # 'https://collector.example.com' became the empty string. The original
+    # M9.1 anti ("milestone adds zero schema") was about M9.1 itself, not a
+    # lifetime ban on schema changes — post-M9.1 fixes legitimately bump
+    # this. If you change init.sql again, recompute:
+    #   sha256sum postgres/init.sql
+    "92d476c7171615e4ef4d2027c4cbaca066a57d278c52fb7a31dd0a5f4bc36086"
 )
 
 
 def test_init_sql_byte_identical():
-    """Every table M9.1 consumes already exists in init.sql; the milestone
-    adds zero schema. SHA pinned at plan time."""
+    """Schema-drift detector — guards against unintended init.sql edits
+    sneaking into milestone branches. Updating the SHA above is the
+    intended workflow for deliberate post-M9.1 schema changes."""
     actual = hashlib.sha256(
         (REPO_ROOT / "postgres" / "init.sql").read_bytes()
     ).hexdigest()
     assert actual == INIT_SQL_SHA256, (
         f"postgres/init.sql changed: got {actual}, expected {INIT_SQL_SHA256}. "
-        "M9.1 should not add or alter schema."
+        "If this is deliberate, update INIT_SQL_SHA256 above and add a "
+        "comment naming the change."
     )
 
 

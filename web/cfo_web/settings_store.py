@@ -14,13 +14,33 @@ extended (DSN already present at `CFO_DB_DSN`). Unit tests stay in-process.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import os
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 ALLOWED_SURFACES: frozenset[str] = frozenset({"cowork", "claude_code", "both"})
 ALLOWED_ACTIONS: frozenset[str] = frozenset({"drop", "hash", "redact", "sample"})
 
-DEFAULT_OTLP_ENDPOINT = "https://collector.example.com"
+
+def _default_otlp_endpoint() -> str:
+    """Derive the OTLP endpoint default from CFO_PUBLIC_BASE_URL so a fresh
+    install lands a sensible value. The legacy `https://collector.example.com`
+    literal was a placeholder operators were pasting into managed-settings
+    blobs by accident (GH #34). Falling back to the explicit override or to
+    the public base URL keeps `install.sh print-strings` always paste-ready.
+    """
+    explicit = os.environ.get("CFO_OTLP_ENDPOINT")
+    if explicit:
+        return explicit.rstrip("/")
+    base = os.environ.get("CFO_PUBLIC_BASE_URL")
+    if base:
+        return base.rstrip("/")
+    return ""
+
+
+# Re-export-friendly alias kept for callers that imported the constant. Now
+# resolved at import time from env (#34) — see _default_otlp_endpoint above.
+DEFAULT_OTLP_ENDPOINT = _default_otlp_endpoint()
 DEFAULT_OTLP_PROTOCOL = "http/json"
 
 
@@ -29,7 +49,9 @@ class TelemetrySettings:
     log_user_prompts: bool = False
     log_tool_details: bool = False
     log_tool_content: bool = False
-    otlp_endpoint: str = DEFAULT_OTLP_ENDPOINT
+    # Use field(default_factory=...) so the default is read at instance time
+    # — env mutations during tests + lifespan reseeds see the current value.
+    otlp_endpoint: str = field(default_factory=_default_otlp_endpoint)
     otlp_protocol: str = DEFAULT_OTLP_PROTOCOL
     otlp_headers: str = ""
 

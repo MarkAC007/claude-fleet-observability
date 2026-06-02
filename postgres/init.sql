@@ -172,7 +172,9 @@ CREATE TABLE IF NOT EXISTS telemetry_settings (
     log_user_prompts    BOOLEAN NOT NULL DEFAULT FALSE,
     log_tool_details    BOOLEAN NOT NULL DEFAULT FALSE,
     log_tool_content    BOOLEAN NOT NULL DEFAULT FALSE,
-    otlp_endpoint       TEXT NOT NULL DEFAULT 'https://collector.example.com',
+    -- Default deliberately empty; the application reads CFO_OTLP_ENDPOINT or
+    -- falls back to CFO_PUBLIC_BASE_URL at row-construction time (GH #34).
+    otlp_endpoint       TEXT NOT NULL DEFAULT '',
     otlp_protocol       TEXT NOT NULL DEFAULT 'http/json' CHECK (otlp_protocol IN ('grpc', 'http/json', 'http/protobuf')),
     otlp_headers        TEXT NOT NULL DEFAULT '',
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),

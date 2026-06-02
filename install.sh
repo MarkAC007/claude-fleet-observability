@@ -329,7 +329,16 @@ cmd_bootstrap_admin() {
 
 cmd_print_strings() {
     local base="${CFO_API_BASE:-http://localhost:${HOST_PORT}}"
-    local otlp="${CFO_OTLP_ENDPOINT:-http://localhost:4318}"
+    # Endpoint priority must match web/cfo_web/settings_store._default_otlp_endpoint
+    # (#34): explicit CFO_OTLP_ENDPOINT > CFO_PUBLIC_BASE_URL > localhost fallback.
+    local otlp
+    if [ -n "${CFO_OTLP_ENDPOINT:-}" ]; then
+        otlp="${CFO_OTLP_ENDPOINT%/}"
+    elif [ -n "${CFO_PUBLIC_BASE_URL:-}" ]; then
+        otlp="${CFO_PUBLIC_BASE_URL%/}"
+    else
+        otlp="http://localhost:4318"
+    fi
 
     # Build the auth header tail if the operator has supplied a session.
     local auth_args=()

@@ -41,7 +41,10 @@ def test_admin_can_get_telemetry_settings(client):
     assert body["log_user_prompts"] is False
     assert body["log_tool_details"] is False
     assert body["log_tool_content"] is False
-    assert body["otlp_endpoint"] == "https://collector.example.com"
+    # Default endpoint derives from env (#34); without CFO_OTLP_ENDPOINT or
+    # CFO_PUBLIC_BASE_URL set in the test env, the default is the empty
+    # string — operator hasn't configured a value yet.
+    assert body["otlp_endpoint"] == ""
     assert body["otlp_protocol"] == "http/json"
     assert body["otlp_headers"] == ""
 
