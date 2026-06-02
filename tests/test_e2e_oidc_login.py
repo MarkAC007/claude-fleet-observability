@@ -18,6 +18,7 @@ Marked @pytest.mark.integration — runs only with `pytest -m integration`.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -28,7 +29,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 REPO = Path(__file__).resolve().parent.parent
-BASE = "http://localhost:7780"
+BASE = os.environ.get("CFO_PUBLIC_BASE_URL", "http://localhost:7780")
 
 
 def _exec_psql(sql: str) -> str:

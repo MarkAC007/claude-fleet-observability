@@ -136,6 +136,10 @@ services:
       # Optional bootstrap admin (local-account fallback). Empty disables.
       CFO_BOOTSTRAP_ADMIN_EMAIL: ${CFO_BOOTSTRAP_ADMIN_EMAIL:-}
       CFO_BOOTSTRAP_ADMIN_PASSWORD: ${CFO_BOOTSTRAP_ADMIN_PASSWORD:-}
+      # First-run gate for /api/admin/bootstrap[/init]. Defaults empty so the
+      # mint surface is closed in steady-state; install.sh sets this to 1 in
+      # .env before `docker compose up -d --force-recreate web`.
+      CFO_FIRST_RUN: ${CFO_FIRST_RUN:-}
       # Postgres DSN
       CFO_DB_DSN: ${CFO_DB_DSN:-postgresql://cfo:cfo@postgres:5432/cfo}
       # M4: where POST /api/admin/redaction/apply writes the rendered overlay.
