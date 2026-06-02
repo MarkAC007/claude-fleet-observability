@@ -88,7 +88,7 @@ def test_repeat_same_subject_is_idempotent():
 
 
 def test_rebind_when_account_uuid_and_email_match_and_existing_has_sub():
-    audit = _audit()
+    _audit()
     store = InMemoryUserStore()
     cfg = _cfg()
 
