@@ -1,0 +1,43 @@
+name: build-web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/build-web.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/build-web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Advisory until the SPA build break is fixed on main (TS strict-mode
+      # + missing `../lib/api` import in src/routes/__root.tsx). Once the SPA
+      # builds on main, drop continue-on-error so Dockerfile regressions gate.
+      - name: Build web image (no push) — advisory
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/Dockerfile
+          push: false
+          tags: cfo-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+        continue-on-error: true

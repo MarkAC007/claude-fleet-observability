@@ -1,0 +1,74 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12"]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cfo
+          POSTGRES_PASSWORD: cfo
+          POSTGRES_DB: cfo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cfo"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      clickhouse:
+        image: clickhouse/clickhouse-server:24.8
+        env:
+          CLICKHOUSE_USER: cfo
+          CLICKHOUSE_PASSWORD: cfo
+          CLICKHOUSE_DB: cfo
+        ports:
+          - 8123:8123
+          - 9000:9000
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The byte-equality anti against `web/requirements.txt` and the M5
+          # dep-pin test both `git show`/`git diff` against `origin/main`.
+          # The default shallow checkout has no other refs available.
+          fetch-depth: 0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          if [ -f web/requirements.txt ]; then pip install -r web/requirements.txt; fi
+
+      - name: Run pytest (excludes integration + e2e — those need the live stack)
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          CLICKHOUSE_HOST: localhost
+          CLICKHOUSE_PORT: 8123
+        run: pytest -q -m "not integration and not e2e"

@@ -12,7 +12,27 @@ Open the dashboard URL your admin shared (typically
 identity provider for OIDC login — same single-sign-on you use for any
 other internal tool.
 
+![Login page](./screenshots/login.png)
+
+## Default credentials (local development only)
+
+If you are running a local stack against `mock-oidc` (the default
+`docker compose up` flow), two default identities are pre-seeded:
+
+| Path | Credentials | Notes |
+| --- | --- | --- |
+| Local form login | `admin@local` / `cfo-admin-dev` | DEV-ONLY. `install.sh validate` refuses to start with the literal default — change `CFO_BOOTSTRAP_ADMIN_PASSWORD` before any prod-ish use. |
+| SSO via mock-oidc | `alice@example.com` | Passwordless. Swap by setting `CFO_OIDC_ISSUER_URL` to a real provider. |
+
+Both paths are local-development conveniences and should never appear in
+a production deployment. The admin guide
+[`ADMIN.md`](./ADMIN.md) covers swapping `mock-oidc` for Authentik /
+Keycloak / Okta / Azure AD / Google Workspace / any compliant OIDC
+provider.
+
 You will land on the dashboard:
+
+![Dashboard](./screenshots/dashboard.png)
 
 * If your admin has linked your account, you see **your own** session
   activity, token usage, and tool calls.

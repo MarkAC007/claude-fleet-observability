@@ -1,0 +1,41 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ruff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ruff
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; else pip install ruff; fi
+
+      - name: Ruff check
+        run: ruff check .
+
+      # Format check is advisory until the repo is fully ruff-formatted.
+      # Tracked as a follow-up issue. Once main is clean, drop the
+      # `|| true` so format drift gates merges.
+      - name: Ruff format check (advisory)
+        run: ruff format --check . || true
+        continue-on-error: true

@@ -117,9 +117,9 @@ def _write_env(path: Path, issuer: str) -> None:
         "CLICKHOUSE_PASSWORD": "cfo",
         "CLICKHOUSE_DB": "cfo",
         "ORG_NAME": "Test Co",
-        "OIDC_ISSUER_URL": issuer,
-        "OIDC_CLIENT_ID": "cfo",
-        "OIDC_CLIENT_SECRET": "secret",
+        "CFO_OIDC_ISSUER_URL": issuer,
+        "CFO_OIDC_CLIENT_ID": "cfo",
+        "CFO_OIDC_CLIENT_SECRET": "secret",
     }
     path.write_text("\n".join(f"{k}={v}" for k, v in pairs.items()) + "\n")
 

@@ -1,0 +1,70 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pip-audit
+        run: python -m pip install --upgrade pip pip-audit
+
+      - name: Audit web requirements
+        run: pip-audit -r web/requirements.txt --strict || true
+
+      - name: Audit dev requirements
+        run: pip-audit -r requirements-dev.txt --strict || true
+
+  bandit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install bandit
+        run: python -m pip install --upgrade pip bandit
+
+      - name: Run bandit (HIGH severity only — gates merges; MEDIUM is advisory below)
+        run: bandit -r web/cfo_web -q -lll
+
+      - name: Run bandit (MEDIUM advisory — informational, never fails)
+        run: bandit -r web/cfo_web -q -ll || true
+        continue-on-error: true
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: "."
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
