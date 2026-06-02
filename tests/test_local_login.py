@@ -170,3 +170,25 @@ def test_session_from_local_login_yields_admin_forward(client_admin_seeded):
     assert r2.headers["x-auth-role"] == "admin"
     assert r2.headers.get("x-auth-account-uuid", "") == ""
     assert r2.headers.get("x-auth-enduser-id", "") == ""
+
+
+# --- bcrypt 72-byte truncation guard (codex finding on PR #66/#67) ---
+
+
+def test_hash_password_handles_passwords_longer_than_72_bytes():
+    """bcrypt 5+ raises ValueError for inputs > 72 bytes; bcrypt 4.x
+    silently truncated. hash_password truncates explicitly so the
+    bootstrap seed path never crashes regardless of installed bcrypt
+    major. Verify with a 200-byte password."""
+    from cfo_web.local_auth import hash_password, verify_password
+
+    long_password = "a" * 200
+    hashed = hash_password(long_password)
+    assert hashed, "hash_password must produce a hash for > 72-byte input"
+    # And the matching verify path must agree.
+    assert verify_password(long_password, hashed) is True
+    # A 72-byte prefix produces the same hash decision (truncation
+    # is the bcrypt invariant we're surfacing).
+    assert verify_password("a" * 72, hashed) is True
+    # A genuinely different password must NOT match.
+    assert verify_password("b" * 200, hashed) is False

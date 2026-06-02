@@ -126,12 +126,24 @@ def set_local_store(store: LocalStore) -> None:
 
 
 def hash_password(plain: str) -> str:
-    return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("ascii")
+    """Hash a password with bcrypt(rounds=12).
+
+    bcrypt 5+ raises ValueError for inputs > 72 bytes (4.x silently
+    truncated). We truncate explicitly so the same input produces the same
+    hash across both versions and the bootstrap seed path never crashes
+    on a long CFO_BOOTSTRAP_ADMIN_PASSWORD. The 72-byte ceiling is a
+    property of the bcrypt algorithm itself, not a project decision.
+    """
+    payload = plain.encode("utf-8")[:72]
+    return bcrypt.hashpw(payload, bcrypt.gensalt(rounds=12)).decode("ascii")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
     try:
-        return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("ascii"))
+        # Mirror the truncation hash_password applies, otherwise a > 72-byte
+        # password could fail verification on bcrypt 5+ even when it
+        # originally hashed successfully (via the same truncation).
+        return bcrypt.checkpw(plain.encode("utf-8")[:72], hashed.encode("ascii"))
     except (ValueError, TypeError):
         return False
 
