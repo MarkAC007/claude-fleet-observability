@@ -42,6 +42,11 @@ class UserStore(Protocol):
     def get(self, user_id: int) -> UserRow | None: ...
     def insert(self, **fields: Any) -> UserRow: ...
     def update_role(self, user_id: int, role: str) -> None: ...
+    # Re-bind an existing user row to a new oidc_subject. Used by
+    # upsert_from_claims when the OIDC provider issues a new subject for an
+    # already-known email — avoids a duplicate users row keyed by the same
+    # normalized email (GH #32).
+    def update_oidc_subject(self, user_id: int, oidc_subject: str) -> None: ...
     def update_last_seen(self, user_id: int) -> None: ...
     def list_users(self) -> list[UserRow]: ...
 
@@ -74,6 +79,11 @@ class InMemoryUserStore:
             if r.email_normalized == email_normalized:
                 return r
         return None
+
+    def update_oidc_subject(self, user_id: int, oidc_subject: str) -> None:
+        row = self._rows.get(user_id)
+        if row is not None:
+            row.oidc_subject = oidc_subject
 
     def get(self, user_id: int) -> UserRow | None:
         return self._rows.get(user_id)
@@ -132,6 +142,9 @@ def upsert_from_claims(store: UserStore, claims: dict[str, Any], cfg: OidcConfig
         assert row is not None
         return row
 
+    email = claims.get("email")
+    email_normalized = email.lower() if email else None
+
     # Resolve the immutable telemetry-join key per DESIGN §5: account_uuid when
     # OAuth, else enduser_id. Exactly one is set.
     account_uuid = claims.get("account_uuid") or _nested(claims, "user", "account_uuid")
@@ -143,17 +156,105 @@ def upsert_from_claims(store: UserStore, claims: dict[str, Any], cfg: OidcConfig
     if account_uuid:
         enduser_id = None
 
-    email = claims.get("email")
+    # GH #32: same human, new sub. The previous flow always INSERTed and
+    # produced a duplicate users row sharing email_normalized.
+    #
+    # Codex security review against the v1 of this fix surfaced two HIGH
+    # findings (account takeover via colliding email, account-collapse for
+    # legitimately distinct accounts sharing an email). The redesigned
+    # rebind is fenced by four constraints, ALL of which must hold:
+    #
+    # 1. The claims have a matching immutable telemetry-join key
+    #    (account_uuid or enduser_id) — bare email is never sufficient.
+    # 2. The existing row already has a non-None oidc_subject. Rows seeded
+    #    by the bootstrap/local admin path have oidc_subject=None; the IdP
+    #    must NOT be able to claim a seeded admin row.
+    # 3. The existing row's email_normalized matches the claims' email.
+    # 4. If the claims supply email_verified, it must be true.
+    #
+    # When any guard fails, fall through to the INSERT path (and the
+    # operator gets the duplicate row to clean up explicitly).
+    email_verified = claims.get("email_verified")
+    rebind_candidate = None
+    if (
+        email_normalized
+        and (email_verified is None or bool(email_verified))
+        and (account_uuid or enduser_id)
+    ):
+        if account_uuid:
+            rebind_candidate = store.find_by_account_uuid(account_uuid)
+        else:
+            rebind_candidate = store.find_by_enduser_id(enduser_id)
+        if rebind_candidate is not None:
+            if rebind_candidate.email_normalized != email_normalized:
+                rebind_candidate = None
+            elif rebind_candidate.oidc_subject is None:
+                # Never silently bind a bootstrap/local row to an IdP claim.
+                rebind_candidate = None
+    if rebind_candidate is not None:
+        old_subject = rebind_candidate.oidc_subject
+        old_role = rebind_candidate.role
+        store.update_oidc_subject(rebind_candidate.id, sub)
+        store.update_role(rebind_candidate.id, role)
+        store.update_last_seen(rebind_candidate.id)
+        _audit_oidc_rebind(
+            user_id=rebind_candidate.id,
+            old_subject=old_subject,
+            new_subject=sub,
+            old_role=old_role,
+            new_role=role,
+            account_uuid=account_uuid,
+            enduser_id=enduser_id,
+        )
+        row = store.get(rebind_candidate.id)
+        assert row is not None
+        return row
+
     row = store.insert(
         oidc_subject=sub,
         account_uuid=account_uuid,
         enduser_id=enduser_id,
         email=email,
-        email_normalized=email.lower() if email else None,
+        email_normalized=email_normalized,
         display_name=claims.get("name"),
         role=role,
     )
     return row
+
+
+def _audit_oidc_rebind(
+    *,
+    user_id: int,
+    old_subject: str | None,
+    new_subject: str,
+    old_role: str,
+    new_role: str,
+    account_uuid: str | None,
+    enduser_id: str | None,
+) -> None:
+    """Best-effort audit of an OIDC subject rebind. Imported lazily so
+    upsert_from_claims has no hard dependency on the audit-log module
+    (helpful for unit tests that don't bootstrap the audit store)."""
+    try:
+        from cfo_web.audit_log import get_audit_log_store
+    except Exception:  # noqa: BLE001 — audit best-effort, never break login
+        return
+    try:
+        get_audit_log_store().append(
+            actor_user_id=user_id,
+            action="users.oidc_subject_rebind",
+            target_type="user",
+            target_id=str(user_id),
+            before_json={"oidc_subject": old_subject, "role": old_role},
+            after_json={
+                "oidc_subject": new_subject,
+                "role": new_role,
+                "account_uuid": account_uuid,
+                "enduser_id": enduser_id,
+            },
+        )
+    except Exception:  # noqa: BLE001 — audit best-effort, never break login
+        return
 
 
 def _nested(d: dict[str, Any], *keys: str) -> Any:
@@ -231,6 +332,15 @@ class PgUserStore:
                 )
                 hit = cur.fetchone()
         return self._row_from_tuple(hit) if hit else None
+
+    def update_oidc_subject(self, user_id: int, oidc_subject: str) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE users SET oidc_subject = %s WHERE id = %s",
+                    (oidc_subject, user_id),
+                )
+            conn.commit()
 
     def get(self, user_id: int) -> UserRow | None:
         with self._connect() as conn:
