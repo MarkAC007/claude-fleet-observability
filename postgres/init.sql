@@ -101,9 +101,40 @@ CREATE TABLE IF NOT EXISTS cc_agent_tokens (
     id                  BIGSERIAL PRIMARY KEY,
     user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     token_hash          TEXT NOT NULL UNIQUE,
+    machine_id          TEXT NOT NULL,
+    machine_name        TEXT,
     issued_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_seen_at        TIMESTAMPTZ,
     revoked_at          TIMESTAMPTZ
+);
+
+-- M6: one-time-code claim flow for browser-OAuth-style "Connect this machine".
+-- Dashboard mints an OTC for a logged-in user; agent on the target host POSTs
+-- the OTC to /api/agent/claim with its machine_id; dashboard exchanges the OTC
+-- for a per-user bearer stored in cc_agent_tokens. OTCs are single-use
+-- (claimed_at set on consumption) and expire after a short TTL (default 10min).
+CREATE TABLE IF NOT EXISTS cc_agent_claim_codes (
+    id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash           TEXT NOT NULL UNIQUE,
+    expires_at          TIMESTAMPTZ NOT NULL,
+    claimed_at          TIMESTAMPTZ,
+    machine_id          TEXT,
+    machine_name        TEXT,
+    issued_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- M6: singleton-row release pointer the cc-agent daemon polls via
+-- GET /api/agent/release. UI mutation is admin-only and audited. release_url_template
+-- lets a customer point at their own mirror without code changes (forward hook for
+-- DESIGN §15.8 Homebrew/apt/yum v1.1 deferral).
+CREATE TABLE IF NOT EXISTS agent_release_config (
+    id                      INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    channel                 TEXT NOT NULL DEFAULT 'stable',
+    current_version         TEXT,
+    min_compatible_version  TEXT,
+    release_url_template    TEXT,
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- M2: local-account bootstrap admin. Used only for the /auth/local fallback;

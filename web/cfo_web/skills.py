@@ -310,15 +310,54 @@ def _grace_days() -> int:
         return DEFAULT_GRACE_DAYS
 
 
-def _require_agent_bearer(request: Request) -> None:
-    token = os.environ.get("CFO_AGENT_TOKEN")
-    if not token:
-        # If no token is configured server-side, the endpoint stays closed.
-        raise HTTPException(401, detail="agent token not configured")
+def _require_agent_bearer(request: Request) -> dict:
+    """Authenticate the agent bearer; returns auth context.
+
+    Two paths:
+      - Legacy shared `CFO_AGENT_TOKEN` (M5 admin script): returns
+        {"kind": "shared", "user": None}.
+      - Per-user `cc_agent_tokens` row (M6 daemon): returns
+        {"kind": "user", "user": UserRow, "token_id": int}.
+    """
+
+    from cfo_web.agent_tokens import get_agent_token_store
+
     auth = request.headers.get("authorization", "")
-    expected = f"Bearer {token}"
-    if auth != expected:
+    if not auth.startswith("Bearer "):
+        raise HTTPException(401, detail="bearer token required")
+    presented = auth[len("Bearer "):]
+
+    shared = os.environ.get("CFO_AGENT_TOKEN")
+    if shared and presented == shared:
+        return {"kind": "shared", "user": None, "token_id": None}
+
+    store = get_agent_token_store()
+    row = store.lookup_token(presented)
+    if row is None or row.revoked_at is not None:
         raise HTTPException(401, detail="invalid agent token")
+    # Machine-id binding: every per-user bearer call MUST carry
+    # X-CC-Agent-Machine-Id matching the row's stored machine_id.
+    presented_machine_id = request.headers.get("x-cc-agent-machine-id") or ""
+    if presented_machine_id != row.machine_id:
+        # Audit the mismatch so admins can spot a stolen-bearer attempt.
+        from cfo_web.audit_log import get_audit_log_store
+
+        get_audit_log_store().append(
+            actor_user_id=row.user_id,
+            action="agent_token_machine_mismatch",
+            target_type="cc_agent_tokens",
+            target_id=str(row.id),
+            before_json={"expected_machine_id": row.machine_id},
+            after_json={"presented_machine_id": presented_machine_id or None},
+        )
+        raise HTTPException(401, detail="machine-id mismatch")
+    # Per-user bearer found — resolve the dashboard user.
+    user_store = get_user_store()
+    user = user_store.get(row.user_id)
+    if user is None:
+        raise HTTPException(401, detail="token user no longer exists")
+    store.mark_seen(row.id)
+    return {"kind": "user", "user": user, "token_id": row.id}
 
 
 def _resolve_user_from_query(
@@ -333,6 +372,28 @@ def _resolve_user_from_query(
     if account_uuid:
         return store.find_by_account_uuid(account_uuid)
     return store.find_by_enduser_id(enduser_id) if enduser_id else None
+
+
+def _resolve_user_from_per_user_bearer(
+    bearer_user: UserRow,
+    account_uuid: str | None,
+    enduser_id: str | None,
+) -> UserRow:
+    """Per-user bearer auth — identity comes from the token row, NOT the
+    query params. Mismatching query params are rejected with 400 (no silent
+    override, no scope-widening)."""
+
+    if account_uuid is not None and account_uuid != (bearer_user.account_uuid or ""):
+        raise HTTPException(
+            400,
+            detail="account_uuid query does not match the bearer's user",
+        )
+    if enduser_id is not None and enduser_id != (bearer_user.enduser_id or ""):
+        raise HTTPException(
+            400,
+            detail="enduser_id query does not match the bearer's user",
+        )
+    return bearer_user
 
 
 def _build_manifest_entry(
@@ -373,8 +434,13 @@ def manifest(
     account_uuid: str | None = None,
     enduser_id: str | None = None,
 ) -> dict:
-    _require_agent_bearer(request)
-    user = _resolve_user_from_query(account_uuid, enduser_id)
+    auth = _require_agent_bearer(request)
+    if auth["kind"] == "user":
+        user = _resolve_user_from_per_user_bearer(
+            auth["user"], account_uuid, enduser_id,
+        )
+    else:
+        user = _resolve_user_from_query(account_uuid, enduser_id)
 
     grace = _grace_days()
     store = get_skills_store()
