@@ -1,0 +1,19 @@
+# Normalize line endings on checkout so diffs stay sane across platforms.
+* text=auto eol=lf
+
+# Binary assets — never normalize or attempt diff.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.svg   text
+*.pdf   binary
+*.woff  binary
+*.woff2 binary
+
+# Lockfiles are text but should be treated as generated for diff stats.
+package-lock.json -diff
+pnpm-lock.yaml    -diff
+poetry.lock       -diff
+uv.lock           -diff
