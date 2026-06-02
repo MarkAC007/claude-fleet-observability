@@ -176,14 +176,22 @@ real deployment:
    seen at least one span.
 3. **Production hardening checklist** (see
    [`docs/SECURITY.md`](./docs/SECURITY.md) for the full list):
-    * Change `CFO_SESSION_SECRET` to a 32-byte random value.
-    * Change `CFO_AGENT_TOKEN` away from any pre-shared default.
+    * Change `CFO_SESSION_SECRET` in `.env` to a 32-byte random value
+      (`openssl rand -hex 32`).
+    * Change `CFO_AGENT_TOKEN` in `.env` away from any pre-shared
+      default.
     * Change `CFO_BOOTSTRAP_ADMIN_PASSWORD` — `install.sh validate`
       enforces this.
     * Rotate `POSTGRES_PASSWORD` and `CLICKHOUSE_PASSWORD` away from
       `cfo`.
-    * Front Caddy with a real TLS certificate.
-    * Restrict the host port to your internal network.
+    * The shipped Caddyfile has `auto_https off` and serves plain HTTP.
+      Either edit the Caddyfile to enable TLS (delete `auto_https off`
+      and add a TLS-bound site block) or front Caddy with a separate
+      TLS-terminating reverse proxy.
+    * Restrict the host port to your internal network — the OTLP ingest
+      path (`/v1/*`) does NOT currently enforce `CFO_AGENT_TOKEN`, so
+      treat it as a private endpoint until the collector auth extension
+      lands.
 
 ## Contributing
 

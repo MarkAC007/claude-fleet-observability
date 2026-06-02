@@ -10,17 +10,19 @@ the stack expects to be configured.
 claude-fleet-observability is **single-org, single-tenant**. The trust
 boundaries are:
 
-| Surface | Trust mechanism |
-| --- | --- |
-| Dashboard browser session | OIDC identity provider (Authentik, Keycloak, Okta, Azure AD, Google Workspace, or any compliant provider). Cookies are HTTPOnly + SameSite=Lax. |
-| OTLP ingest (`/v1/logs`, `/v1/metrics`, `/v1/traces`) | Static bearer token (`CFO_AGENT_TOKEN`) — long-lived, rotated by operator. |
-| Admin-only routes (`/admin/*`, `/api/admin/*`) | OIDC session + admin role bit on the user row. |
-| cc-agent control plane | Per-machine token issued from the admin UI, scoped to the machine's ID. |
-| Internal Docker network | All inter-service traffic (Postgres, ClickHouse, Tempo, mock-oidc, web, Caddy) is trusted plaintext. The network is not exposed off-host. |
+| Surface | Trust mechanism | Status |
+| --- | --- | --- |
+| Dashboard browser session | OIDC identity provider (Authentik, Keycloak, Okta, Azure AD, Google Workspace, or any compliant provider). Cookies are HTTPOnly + SameSite=Lax. | Implemented. |
+| OTLP ingest (`/v1/logs`, `/v1/metrics`, `/v1/traces`) | Designed to be gated by a static bearer token (`CFO_AGENT_TOKEN`). **Not yet enforced** by the OTel collector receiver — operators must restrict the host port to a trusted network until the auth extension lands. | Design only; gap tracked separately. |
+| Admin-only routes (`/admin/*`, `/api/admin/*`) | OIDC session + admin role bit on the user row. | Implemented. |
+| cc-agent control plane | Per-machine token issued from the admin UI, scoped to the machine's ID. | Implemented. |
+| Internal Docker network | All inter-service traffic (Postgres, ClickHouse, Tempo, mock-oidc, web, Caddy) is trusted plaintext. The network is not exposed off-host. | Implemented. |
 
 The single exposed host port (`CFO_HOST_HTTP_PORT`, default `7780`) is
-expected to sit behind a TLS-terminating reverse proxy or have Caddy
-configured with a real certificate for production.
+served **plain HTTP** by the shipped Caddyfile (`auto_https off`). For
+any production-ish use, front Caddy with a TLS-terminating proxy OR
+edit the Caddyfile to enable `auto_https`, provision a managed-TLS site
+block, and remove `auto_https off`.
 
 ## Configuration hardening checklist
 
@@ -37,10 +39,15 @@ Before any production-ish use:
       `cfo` and update the matching values in `.env`.
 - [ ] Replace the mock-oidc service with a real OIDC provider by setting
       `CFO_OIDC_ISSUER_URL` to the provider's discovery base.
-- [ ] Front the Caddy listener with a real TLS certificate (Caddy will
-      provision Let's Encrypt automatically if the host is publicly
-      reachable, or use an existing cert via a mounted volume).
+- [ ] Front the Caddy listener with a real TLS certificate. The shipped
+      Caddyfile has `auto_https off`; either delete that directive and
+      add a TLS-bound site block (Caddy then provisions Let's Encrypt
+      when the host is publicly reachable), or terminate TLS at a
+      separate reverse proxy in front of Caddy.
 - [ ] Restrict the host port to your internal network / corporate VPN.
+      Treat this as load-bearing for now: the OTLP ingest path
+      `/v1/*` is **not yet enforcing the bearer token** documented in
+      DESIGN — any reachable client can post telemetry into ClickHouse.
 
 ## Data classification
 

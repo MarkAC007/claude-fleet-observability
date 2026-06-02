@@ -19,9 +19,17 @@ use the contact above instead.
 
 ## Disclosure summary
 
-claude-fleet-observability is single-org, single-tenant. The trust boundary
-is the OIDC identity provider for dashboard users and the bearer token for
-OTLP ingest. Anything inside the Docker Compose stack is trusted; the
-public surface is the dashboard's Caddy ingress (HTTPS) and the OTLP
-receiver (HTTPS + bearer token). See `docs/SECURITY.md` for the operational
-threat model.
+claude-fleet-observability is single-org, single-tenant. The design trust
+boundary is the OIDC identity provider for dashboard users.
+
+The shipped Caddy config serves the dashboard on plain HTTP at
+`CFO_HOST_HTTP_PORT` (default `7780`) — production deployments must front
+Caddy with a TLS-terminating proxy or enable TLS in the Caddyfile.
+
+The OTLP ingest path (`/v1/*`) is currently **unauthenticated** in the
+default deployment — it is documented as bearer-token gated in DESIGN
+but no auth extension is wired into the collector receiver yet. Until
+that gap is closed, operators must restrict the host port to a trusted
+network (corporate VPN, internal-only firewall rule) and treat the OTLP
+endpoint as private. See `docs/SECURITY.md` for the operational threat
+model and tracking issues.

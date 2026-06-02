@@ -40,9 +40,9 @@ REQUIRED_KEYS=(
     CLICKHOUSE_PASSWORD
     CLICKHOUSE_DB
     ORG_NAME
-    OIDC_ISSUER_URL
-    OIDC_CLIENT_ID
-    OIDC_CLIENT_SECRET
+    CFO_OIDC_ISSUER_URL
+    CFO_OIDC_CLIENT_ID
+    CFO_OIDC_CLIENT_SECRET
 )
 
 # -------- Helpers --------
@@ -81,17 +81,20 @@ cmd_validate() {
 
     # Default-password refusal MUST fire before any docker compose / network
     # call so the operator sees a precise message on a half-configured env.
-    # Source order: live env > .env file. Empty is allowed (signals the
-    # generated-code path); only the literal default is blocked.
-    local boot_pw
-    if [ -n "${CFO_BOOTSTRAP_ADMIN_PASSWORD-}" ]; then
+    # Source order: live env > .env file. Empty live env wins over the file
+    # too (operator setting `CFO_BOOTSTRAP_ADMIN_PASSWORD=` explicitly opts
+    # into the generated-code path). Only the literal default is blocked.
+    local boot_pw boot_pw_source
+    if [ "${CFO_BOOTSTRAP_ADMIN_PASSWORD+set}" = "set" ]; then
         boot_pw="$CFO_BOOTSTRAP_ADMIN_PASSWORD"
+        boot_pw_source="live env"
     else
         boot_pw="$(env_get CFO_BOOTSTRAP_ADMIN_PASSWORD)"
+        boot_pw_source="$ENV_FILE"
     fi
     if [ "$boot_pw" = "$BOOTSTRAP_DEFAULT" ]; then
-        printf 'install.sh: CFO_BOOTSTRAP_ADMIN_PASSWORD is the default password (%s) — refusing to start. Change it in %s before re-running.\n' \
-            "$BOOTSTRAP_DEFAULT" "$ENV_FILE" >&2
+        printf 'install.sh: CFO_BOOTSTRAP_ADMIN_PASSWORD is the default password (%s) from %s — refusing to start. Change it before re-running.\n' \
+            "$BOOTSTRAP_DEFAULT" "$boot_pw_source" >&2
         exit 8
     fi
 
@@ -112,7 +115,7 @@ cmd_validate() {
 
     # OIDC discovery probe
     local issuer discovery
-    issuer="$(env_get OIDC_ISSUER_URL)"
+    issuer="$(env_get CFO_OIDC_ISSUER_URL)"
     discovery="${issuer%/}/.well-known/openid-configuration"
     if ! curl -fsS --max-time 5 "$discovery" >/dev/null 2>&1; then
         printf 'install.sh: OIDC discovery unreachable: %s\n' "$discovery" >&2

@@ -116,6 +116,30 @@ def test_install_sh_allows_empty_password(tmp_path: Path) -> None:
         f"empty password must not trigger the default-password guard (stderr={res.stderr!r})"
 
 
+def test_install_sh_allows_empty_live_env_password(tmp_path: Path) -> None:
+    """Codex review finding: an explicitly-empty live env should win over
+    the .env file. Previously `-n` treated empty live env as unset and
+    fell through to the file, so the guard fired against a stale .env."""
+    env_path = _write_env(tmp_path, password="cfo-admin-dev")  # default in file
+    res = _run_validate(env_path, extra_env={"CFO_BOOTSTRAP_ADMIN_PASSWORD": ""})
+    assert "default password" not in res.stderr.lower(), (
+        "explicitly-empty live env CFO_BOOTSTRAP_ADMIN_PASSWORD must override "
+        f"the file's default — got stderr={res.stderr!r}"
+    )
+
+
+def test_install_sh_diagnostic_names_the_source(tmp_path: Path) -> None:
+    """Codex review finding: the error message must name where the bad
+    password came from (live env vs .env file), not always blame the file."""
+    env_path = _write_env(tmp_path, password="a-real-password-please")
+    res = _run_validate(env_path, extra_env={"CFO_BOOTSTRAP_ADMIN_PASSWORD": "cfo-admin-dev"})
+    assert res.returncode != 0
+    assert "live env" in res.stderr.lower(), (
+        f"diagnostic must say 'live env' when the bad value came from env, "
+        f"not the file — got stderr={res.stderr!r}"
+    )
+
+
 @pytest.mark.parametrize(
     "phrase",
     ["default password", "password.*default", "default.*password"],
