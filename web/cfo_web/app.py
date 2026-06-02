@@ -32,7 +32,7 @@ from cfo_web.admin import router as admin_router
 from cfo_web.agent_api import router as agent_router
 from cfo_web.agent_release_store import PgAgentReleaseStore, set_agent_release_store
 from cfo_web.agent_tokens import PgAgentTokenStore, set_agent_token_store
-from cfo_web.audit_log import PgAuditLogStore, set_audit_log_store
+from cfo_web.audit_log import PgAuditLogStore, get_audit_log_store, set_audit_log_store
 from cfo_web.audit_log_api import router as audit_log_router
 from cfo_web.users_api import router as users_router
 from cfo_web.brand import resolve_brand
@@ -486,6 +486,20 @@ def auth_callback(request: Request) -> Response:
 
     user_row = upsert_from_claims(get_user_store(), claims, cfg)
 
+    # Audit successful OIDC login (GH #31). after_json carries the immutable
+    # identity bits only — never tokens, secrets, or the raw id_token payload.
+    get_audit_log_store().append(
+        actor_user_id=user_row.id,
+        action="login.oidc",
+        target_type="user",
+        target_id=str(user_row.id),
+        after_json={
+            "role": user_row.role,
+            "account_uuid": user_row.account_uuid,
+            "enduser_id": user_row.enduser_id,
+        },
+    )
+
     session_payload = json.dumps(
         {
             "user_id": user_row.id,
@@ -660,6 +674,14 @@ def auth_local(email: str = Form(...), password: str = Form(...)) -> Response:
     user_row = get_user_store().get(record.user_id)
     if user_row is None:
         return JSONResponse({"error": "user_record_missing"}, status_code=500)
+    # Audit successful local-form login (GH #31).
+    get_audit_log_store().append(
+        actor_user_id=user_row.id,
+        action="login.local_form",
+        target_type="user",
+        target_id=str(user_row.id),
+        after_json={"role": user_row.role, "email": user_row.email},
+    )
     return _issue_session(user_row, redirect_to="/")
 
 
