@@ -9,7 +9,6 @@ public surface of the dashboard.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from pathlib import Path
 

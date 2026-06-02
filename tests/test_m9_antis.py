@@ -8,7 +8,6 @@ behaviour-free, ms-fast, run-on-every-commit.
 from __future__ import annotations
 
 import ast
-import hashlib
 import re
 import subprocess
 from pathlib import Path
