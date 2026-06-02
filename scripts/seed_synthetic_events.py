@@ -58,7 +58,7 @@ def generate_events(*, seed: int, count: int = 200) -> list[dict]:
         attributes: dict[str, Any] = {
             "event.name": evt,
             "session.id": f"sess-{rng.randint(1, 50)}",
-            "tool.name": rng.choice(_TOOL_NAMES) if evt in {"tool_result", "tool_decision"} else "",
+            "tool_name": rng.choice(_TOOL_NAMES) if evt in {"tool_result", "tool_decision"} else "",
             "duration_ms": str(rng.randint(20, 1500)) if evt == "tool_result" else "",
             "decision": rng.choice(["accept", "reject"]) if evt == "tool_decision" else "",
         }
