@@ -25,6 +25,9 @@ def _walk(root: Path):
     if not root.exists():
         return
     for p in root.rglob("*"):
+        # Skip vendored deps — node_modules is a build artefact, never ours.
+        if "node_modules" in p.parts:
+            continue
         if p.is_file() and p.suffix in {".ts", ".tsx", ".js", ".jsx", ".css", ".html"}:
             yield p
 

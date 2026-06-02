@@ -32,6 +32,8 @@ class UserRow:
 
 class UserStore(Protocol):
     def find_by_subject(self, sub: str) -> UserRow | None: ...
+    def find_by_account_uuid(self, account_uuid: str) -> UserRow | None: ...
+    def find_by_enduser_id(self, enduser_id: str) -> UserRow | None: ...
     def get(self, user_id: int) -> UserRow | None: ...
     def insert(self, **fields: Any) -> UserRow: ...
     def update_role(self, user_id: int, role: str) -> None: ...
@@ -46,6 +48,18 @@ class InMemoryUserStore:
     def find_by_subject(self, sub: str) -> UserRow | None:
         for r in self._rows.values():
             if r.oidc_subject == sub:
+                return r
+        return None
+
+    def find_by_account_uuid(self, account_uuid: str) -> UserRow | None:
+        for r in self._rows.values():
+            if r.account_uuid == account_uuid:
+                return r
+        return None
+
+    def find_by_enduser_id(self, enduser_id: str) -> UserRow | None:
+        for r in self._rows.values():
+            if r.enduser_id == enduser_id:
                 return r
         return None
 

@@ -6,6 +6,10 @@ __pycache__/
 # C extensions
 *.so
 
+# JS build artefacts (Vite builds in-container; local dev populates these)
+node_modules/
+web/cfo_web/static/dist/
+
 # Distribution / packaging
 .Python
 build/

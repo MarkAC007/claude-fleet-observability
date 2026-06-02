@@ -20,19 +20,39 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS users_email_normalized_idx ON users (email_normalized);
 
 CREATE TABLE IF NOT EXISTS skills_registry (
-    id                  BIGSERIAL PRIMARY KEY,
-    name                TEXT NOT NULL,
-    version             TEXT NOT NULL,
-    status              TEXT NOT NULL CHECK (status IN ('draft', 'review', 'approved', 'rejected', 'deprecated')),
-    source              TEXT NOT NULL CHECK (source IN ('bundled', 'uploaded', 'git')),
-    owner_user_id       BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    description         TEXT,
-    manifest_json       JSONB,
-    signature           TEXT,
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    approved_at         TIMESTAMPTZ,
-    approved_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    id                    BIGSERIAL PRIMARY KEY,
+    name                  TEXT NOT NULL,
+    version               TEXT NOT NULL,
+    status                TEXT NOT NULL CHECK (status IN ('draft', 'review', 'approved', 'rejected', 'deprecated')),
+    source                TEXT NOT NULL CHECK (source IN ('bundled', 'uploaded', 'git')),
+    -- M5: mandatory = auto-deployed by reconciler; recommended = opt-in (§7).
+    requirement           TEXT NOT NULL DEFAULT 'mandatory' CHECK (requirement IN ('mandatory', 'recommended')),
+    owner_user_id         BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    description           TEXT,
+    manifest_json         JSONB,
+    signature             TEXT,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- M5: lifecycle audit columns for the §7 state machine.
+    submitted_at          TIMESTAMPTZ,
+    approved_at           TIMESTAMPTZ,
+    approved_by_user_id   BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    rejected_at           TIMESTAMPTZ,
+    rejected_by_user_id   BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    rejection_reason      TEXT,
+    deprecated_at         TIMESTAMPTZ,
+    deprecated_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
     UNIQUE (name, version)
+);
+
+-- M5: per-user opt-in for `recommended` skills. Keyed by `skill_name` (not
+-- skill_id) so opting in survives version bumps — the manifest endpoint
+-- always serves the latest approved version of an opted-in name.
+CREATE TABLE IF NOT EXISTS skill_optins (
+    id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    skill_name          TEXT NOT NULL,
+    opted_in_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, skill_name)
 );
 
 CREATE TABLE IF NOT EXISTS skill_deployments (

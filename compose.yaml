@@ -109,8 +109,12 @@ services:
 
   # M2 — FastAPI backend. Owns OIDC ForwardAuth, /auth/*, session cookie,
   # user provisioning, and the scope_to_user() query injector.
+  # M5: build context shifted to the repo root so the Dockerfile can COPY
+  # the top-level skill-bundle/ directory into the image.
   web:
-    build: ./web
+    build:
+      context: .
+      dockerfile: web/Dockerfile
     container_name: cfo-web
     restart: unless-stopped
     environment:
@@ -133,6 +137,12 @@ services:
       # M4: where POST /api/admin/redaction/apply writes the rendered overlay.
       # Same in-container path the collector reads from its second --config.
       CFO_REDACTION_OVERLAY_PATH: /etc/otelcol/redaction-overlay.yaml
+      # M5: shared bearer token for the one-shot reconcile script
+      # (bin/reconcile-skills.py) calling /api/skills/manifest +
+      # /api/skills/content/*. M6 replaces with per-user cc_agent_tokens.
+      CFO_AGENT_TOKEN: ${CFO_AGENT_TOKEN:-dev-agent-token-change-me}
+      # M5: grace window for deprecated skills before reconciler removes them.
+      CFO_SKILL_GRACE_DAYS: ${CFO_SKILL_GRACE_DAYS:-7}
     volumes:
       - ./otel-collector/redaction-overlay.yaml:/etc/otelcol/redaction-overlay.yaml
     expose:
