@@ -21,6 +21,8 @@ services:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-cfo}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cfo}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-cfo}
+      # GH #51: bearertokenauth extension on the OTLP receivers reads this.
+      CFO_AGENT_TOKEN: ${CFO_AGENT_TOKEN:-dev-agent-token-change-me}
     volumes:
       - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
       - ./otel-collector/redaction-overlay.yaml:/etc/otelcol/redaction-overlay.yaml

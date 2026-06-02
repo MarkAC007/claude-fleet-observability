@@ -6,14 +6,30 @@
 #     and user.email from labels (DESIGN §16 cardinality mitigation, §9 PII).
 #     The processor is wired ONLY into the metrics pipeline; events keep these
 #     fields so dashboards can pivot on session.
+#   - bearer-token auth on both OTLP receivers (GH #51). Clients send
+#     `Authorization: Bearer ${CFO_AGENT_TOKEN}` on every /v1/* POST; the
+#     receiver refuses (401 / Unauthenticated) when the header is absent or
+#     mismatched.
+
+extensions:
+  bearertokenauth:
+    scheme: Bearer
+    # CFO_AGENT_TOKEN is the shared bearer documented in DESIGN §5 / `.env.example`.
+    # Operators rotate it on agent decommission; collector restart picks up the
+    # new value (the extension reads env at startup).
+    token: ${env:CFO_AGENT_TOKEN}
 
 receivers:
   otlp:
     protocols:
       grpc:
         endpoint: 0.0.0.0:4317
+        auth:
+          authenticator: bearertokenauth
       http:
         endpoint: 0.0.0.0:4318
+        auth:
+          authenticator: bearertokenauth
 
 processors:
   batch:
@@ -56,6 +72,7 @@ exporters:
     verbosity: basic
 
 service:
+  extensions: [bearertokenauth]
   telemetry:
     logs:
       level: info

@@ -26,10 +26,9 @@ The shipped Caddy config serves the dashboard on plain HTTP at
 `CFO_HOST_HTTP_PORT` (default `7780`) — production deployments must front
 Caddy with a TLS-terminating proxy or enable TLS in the Caddyfile.
 
-The OTLP ingest path (`/v1/*`) is currently **unauthenticated** in the
-default deployment — it is documented as bearer-token gated in DESIGN
-but no auth extension is wired into the collector receiver yet. Until
-that gap is closed, operators must restrict the host port to a trusted
-network (corporate VPN, internal-only firewall rule) and treat the OTLP
-endpoint as private. See `docs/SECURITY.md` for the operational threat
-model and tracking issues.
+The OTLP ingest path (`/v1/*`) is gated by the `CFO_AGENT_TOKEN` shared
+bearer via the collector's `bearertokenauth` extension. Clients send
+`Authorization: Bearer ${CFO_AGENT_TOKEN}` on every POST; the receiver
+rejects requests with a missing or mismatched token. Operators should
+still restrict the host port to a trusted network as defense in depth.
+See `docs/SECURITY.md` for the operational threat model.

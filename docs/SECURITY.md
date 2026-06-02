@@ -13,7 +13,7 @@ boundaries are:
 | Surface | Trust mechanism | Status |
 | --- | --- | --- |
 | Dashboard browser session | OIDC identity provider (Authentik, Keycloak, Okta, Azure AD, Google Workspace, or any compliant provider). Cookies are HTTPOnly + SameSite=Lax. | Implemented. |
-| OTLP ingest (`/v1/logs`, `/v1/metrics`, `/v1/traces`) | Designed to be gated by a static bearer token (`CFO_AGENT_TOKEN`). **Not yet enforced** by the OTel collector receiver — operators must restrict the host port to a trusted network until the auth extension lands. | Design only; gap tracked separately. |
+| OTLP ingest (`/v1/logs`, `/v1/metrics`, `/v1/traces`) | Static bearer token (`CFO_AGENT_TOKEN`) — long-lived, rotated by operator. Enforced by the `bearertokenauth` extension on both the gRPC and HTTP OTLP receivers. | Implemented. |
 | Admin-only routes (`/admin/*`, `/api/admin/*`) | OIDC session + admin role bit on the user row. | Implemented. |
 | cc-agent control plane | Per-machine token issued from the admin UI, scoped to the machine's ID. | Implemented. |
 | Internal Docker network | All inter-service traffic (Postgres, ClickHouse, Tempo, mock-oidc, web, Caddy) is trusted plaintext. The network is not exposed off-host. | Implemented. |
@@ -45,9 +45,9 @@ Before any production-ish use:
       when the host is publicly reachable), or terminate TLS at a
       separate reverse proxy in front of Caddy.
 - [ ] Restrict the host port to your internal network / corporate VPN.
-      Treat this as load-bearing for now: the OTLP ingest path
-      `/v1/*` is **not yet enforcing the bearer token** documented in
-      DESIGN — any reachable client can post telemetry into ClickHouse.
+      The OTLP ingest path (`/v1/*`) enforces `CFO_AGENT_TOKEN` via the
+      collector's `bearertokenauth` extension, but defense in depth
+      still wants a network boundary in front of the public port.
 
 ## Data classification
 
