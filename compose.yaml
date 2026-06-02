@@ -143,8 +143,20 @@ services:
       CFO_AGENT_TOKEN: ${CFO_AGENT_TOKEN:-dev-agent-token-change-me}
       # M5: grace window for deprecated skills before reconciler removes them.
       CFO_SKILL_GRACE_DAYS: ${CFO_SKILL_GRACE_DAYS:-7}
+      # M7: org branding (DESIGN §8). Env-driven theme; brand table is a
+      # per-field fallback for fields the operator did not pin here.
+      ORG_NAME: ${ORG_NAME:-Acme Corp}
+      ORG_LOGO_URL: ${ORG_LOGO_URL:-/brand/acme-logo.svg}
+      ORG_FAVICON_URL: ${ORG_FAVICON_URL:-/brand/favicon.ico}
+      ORG_PRIMARY: ${ORG_PRIMARY:-#1e40af}
+      ORG_ACCENT: ${ORG_ACCENT:-#f97316}
+      ORG_DOMAIN: ${ORG_DOMAIN:-claude.acme.com}
+      ORG_LOGIN_TAGLINE: ${ORG_LOGIN_TAGLINE:-Engineering observability for our Anthropic deployment.}
     volumes:
       - ./otel-collector/redaction-overlay.yaml:/etc/otelcol/redaction-overlay.yaml
+      # M7: brand assets mounted read-only; admin UI exposes the filesystem
+      # paths so ops drops logo/favicon files here (no upload-via-admin-UI v1).
+      - ./brand:/app/brand:ro
     expose:
       - "8000"
     depends_on:

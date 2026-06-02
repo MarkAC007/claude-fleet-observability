@@ -1,5 +1,8 @@
-"""OIDC login kickoff: /auth/login fetches Discovery, builds authorize URL
-with PKCE + state, redirects 302/307, sets a short-lived signed state cookie."""
+"""OIDC login kickoff: /auth/login/oidc fetches Discovery, builds authorize URL
+with PKCE + state, redirects 302/307, sets a short-lived signed state cookie.
+
+(Renamed from /auth/login in M7; the bare /auth/login now serves the branded
+HTML login page that links here.)"""
 
 from urllib.parse import parse_qs, urlparse
 
@@ -44,7 +47,7 @@ def mock_discovery():
 
 
 def test_login_redirects_to_authorize(client, mock_discovery):
-    r = client.get("/auth/login", follow_redirects=False)
+    r = client.get("/auth/login/oidc", follow_redirects=False)
     assert r.status_code in (302, 307), r.status_code
     loc = r.headers["location"]
     parsed = urlparse(loc)
@@ -61,7 +64,7 @@ def test_login_redirects_to_authorize(client, mock_discovery):
 
 
 def test_login_sets_state_cookie(client, mock_discovery):
-    r = client.get("/auth/login", follow_redirects=False)
+    r = client.get("/auth/login/oidc", follow_redirects=False)
     set_cookie = r.headers.get("set-cookie", "")
     assert "cfo_oidc_state=" in set_cookie
     assert "HttpOnly" in set_cookie

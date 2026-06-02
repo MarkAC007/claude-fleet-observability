@@ -13,6 +13,7 @@ import { Route as AdminCoworkRoute } from "./routes/admin.cowork";
 import { Route as AdminRedactionRoute } from "./routes/admin.redaction";
 import { Route as AdminSkillsRoute } from "./routes/admin.skills";
 import { Route as AdminMcpRoute } from "./routes/admin.mcp";
+import { Route as AdminBrandRoute } from "./routes/admin.brand";
 import { Route as MeSkillsRoute } from "./routes/me.skills";
 import "./index.css";
 
@@ -23,6 +24,7 @@ const routeTree = RootRoute.addChildren([
   AdminRedactionRoute,
   AdminSkillsRoute,
   AdminMcpRoute,
+  AdminBrandRoute,
   MeSkillsRoute,
 ]);
 const router = createRouter({

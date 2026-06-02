@@ -34,6 +34,22 @@
         reverse_proxy web:8000
     }
 
+    # M7: brand assets must render on the login page while the user is anon
+    # — so they bypass forward_auth. `handle` blocks are mutually exclusive,
+    # so this is a localized public surface (logo + favicon), not a wildcard
+    # widening of the gated catchall below.
+    handle /brand/* {
+        reverse_proxy web:8000
+    }
+
+    # M7: /api/brand is the unauthenticated bootstrap endpoint — the SPA
+    # fetches it before any session exists and the server-rendered login
+    # page consumes it during render. Exact-match handle (not /api/* — that
+    # would unintentionally widen all of /api/ to anon).
+    handle /api/brand {
+        reverse_proxy web:8000
+    }
+
     handle {
         forward_auth web:8000 {
             uri /auth/forward
