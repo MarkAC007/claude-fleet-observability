@@ -1,0 +1,23 @@
+# OTel Collector — claude-fleet-observability M10 traces overlay.
+#
+# Layered onto config.yaml via a third `--config=` arg in compose.with-tempo.yaml.
+# Adds the `traces` pipeline routing OTLP receivers -> Tempo's OTLP/HTTP
+# receiver. NEVER loaded by the minimal profile (compose.with-tempo.yaml is
+# only present when install.sh overrides with-tempo ran).
+#
+# session.id is deliberately NOT in any delete action here — DESIGN §16
+# cardinality mitigation drops it from METRICS only; spans retain it so
+# traces correlate to events.
+
+exporters:
+  otlphttp/tempo:
+    endpoint: http://tempo:4318
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/tempo]

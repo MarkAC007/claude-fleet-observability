@@ -1,0 +1,38 @@
+# Tempo runtime config — claude-fleet-observability M10.
+#
+# Single-host single-instance Tempo for the optional traces store. Layered
+# under `compose.with-tempo.yaml` (install.sh overrides with-tempo) — never
+# loaded by the minimal profile.
+#
+# DESIGN §4: span hierarchy is claude_code.interaction -> claude_code.{llm_request,tool,hook};
+# 30-day retention; sourced from Claude Code clients running with
+# CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1 (REFERENCES §1).
+
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+ingester:
+  trace_idle_period: 10s
+  max_block_duration: 5m
+
+compactor:
+  compaction:
+    # DESIGN §4: 30d retention (720h).
+    block_retention: 720h
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/blocks
+    wal:
+      path: /var/tempo/wal
