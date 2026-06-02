@@ -54,7 +54,7 @@ def latency(
     sql, sql_params = ch_build(
         spec,
         (
-            "SELECT attributes['tool.name'] AS tool_name, "
+            "SELECT attributes['tool_name'] AS tool_name, "
             "toFloat64(attributes['duration_ms']) AS duration_ms "
             "FROM cfo.claude_events"
         ),
@@ -105,7 +105,7 @@ def edit_acceptance(
     sql, sql_params = ch_build(
         spec,
         (
-            "SELECT attributes['tool.name'] AS tool_name, "
+            "SELECT attributes['tool_name'] AS tool_name, "
             "attributes['decision'] AS decision "
             "FROM cfo.claude_events"
         ),

@@ -43,6 +43,45 @@ def test_latency_aggregates_per_tool():
     assert by_tool["Read"]["calls"] == 1
 
 
+def test_latency_sql_reads_underscore_tool_name_attribute():
+    """Regression for issue #26: query read `attributes['tool.name']` but
+    Claude Code emits the attribute as `tool_name` (underscore). The dot-form
+    matched zero rows so every tool_name column came back empty even though
+    1012+ tool_result events were available."""
+    ch = InMemoryChClient(seed=[])
+    latency(
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        prom=InMemoryPromClient(),
+        store=_store(),
+    )
+    sql, _ = ch.queries[0]
+    assert "attributes['tool_name']" in sql, (
+        "latency SQL must select attributes['tool_name'] (underscore), "
+        "not attributes['tool.name'] — see GH issue #26"
+    )
+    assert "attributes['tool.name']" not in sql, (
+        "latency SQL must NOT select attributes['tool.name'] (dot form)"
+    )
+
+
+def test_edit_acceptance_sql_reads_underscore_tool_name_attribute():
+    """Same as test_latency_sql_reads_underscore_tool_name_attribute, for the
+    /api/tools/edit-acceptance path."""
+    ch = InMemoryChClient(seed=[])
+    edit_acceptance(
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        prom=InMemoryPromClient(),
+        store=_store(),
+    )
+    sql, _ = ch.queries[0]
+    assert "attributes['tool_name']" in sql
+    assert "attributes['tool.name']" not in sql
+
+
 def test_latency_member_scope_in_sql():
     ch = InMemoryChClient(seed=[])
     latency(
