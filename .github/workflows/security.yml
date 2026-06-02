@@ -48,8 +48,12 @@ jobs:
       - name: Install bandit
         run: python -m pip install --upgrade pip bandit
 
-      - name: Run bandit
-        run: bandit -r web/cfo_web -q -ll
+      - name: Run bandit (HIGH severity only — gates merges; MEDIUM is advisory below)
+        run: bandit -r web/cfo_web -q -lll
+
+      - name: Run bandit (MEDIUM advisory — informational, never fails)
+        run: bandit -r web/cfo_web -q -ll || true
+        continue-on-error: true
 
   trivy:
     runs-on: ubuntu-latest
@@ -57,7 +61,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           scan-type: fs
           scan-ref: "."

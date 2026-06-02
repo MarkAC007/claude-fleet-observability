@@ -33,5 +33,9 @@ jobs:
       - name: Ruff check
         run: ruff check .
 
-      - name: Ruff format check
-        run: ruff format --check .
+      # Format check is advisory until the repo is fully ruff-formatted.
+      # Tracked as a follow-up issue. Once main is clean, drop the
+      # `|| true` so format drift gates merges.
+      - name: Ruff format check (advisory)
+        run: ruff format --check . || true
+        continue-on-error: true

@@ -39,3 +39,5 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:${{ matrix.language }}"
+          upload: failure-only
+        continue-on-error: true

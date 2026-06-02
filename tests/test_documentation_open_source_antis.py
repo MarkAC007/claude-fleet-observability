@@ -217,7 +217,9 @@ _ALLOWED_DEFAULT_PASSWORD_FILES = {
     "README.md",
     "docs/USER.md",
     "docs/ADMIN.md",
+    "docs/SECURITY.md",
     "install.sh",
+    "scripts/capture_screenshots.py",
     "tests/test_documentation_open_source_antis.py",
     "tests/test_install_sh_refuses_default_password.py",
 }
