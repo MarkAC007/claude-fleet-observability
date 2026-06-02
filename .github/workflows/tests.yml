@@ -47,6 +47,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The byte-equality anti against `web/requirements.txt` and the M5
+          # dep-pin test both `git show`/`git diff` against `origin/main`.
+          # The default shallow checkout has no other refs available.
+          fetch-depth: 0
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
@@ -60,10 +65,10 @@ jobs:
           pip install -r requirements-dev.txt
           if [ -f web/requirements.txt ]; then pip install -r web/requirements.txt; fi
 
-      - name: Run pytest
+      - name: Run pytest (excludes integration + e2e — those need the live stack)
         env:
           POSTGRES_HOST: localhost
           POSTGRES_PORT: 5432
           CLICKHOUSE_HOST: localhost
           CLICKHOUSE_PORT: 8123
-        run: pytest -q
+        run: pytest -q -m "not integration and not e2e"

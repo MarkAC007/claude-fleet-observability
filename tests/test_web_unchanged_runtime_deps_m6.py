@@ -11,15 +11,30 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 
 REPO = Path(__file__).resolve().parent.parent
 REQ = REPO / "web" / "requirements.txt"
 DOCKERFILE = REPO / "web" / "Dockerfile"
 
+M5_BRANCH = "rig/claude-fleet-observability-m5-skills-governance-"
+
 
 def test_requirements_byte_identical_to_m5():
+    # The M5 branch was deleted post-merge; the anti runs only when the ref
+    # is still resolvable. The structural successor — byte-equality against
+    # origin/main — lives in tests/test_documentation_open_source_antis.py.
+    rev = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", M5_BRANCH],
+        capture_output=True,
+        text=True,
+        cwd=str(REPO),
+    )
+    if rev.returncode != 0:
+        pytest.skip(f"{M5_BRANCH} no longer in this clone — see the origin/main byte-equality anti")
     r = subprocess.run(
-        ["git", "show", "rig/claude-fleet-observability-m5-skills-governance-:web/requirements.txt"],
+        ["git", "show", f"{M5_BRANCH}:web/requirements.txt"],
         capture_output=True,
         text=True,
         cwd=str(REPO),
