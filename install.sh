@@ -69,8 +69,31 @@ env_get() {
 }
 
 # -------- validate subcommand --------
+
+# Literal default for CFO_BOOTSTRAP_ADMIN_PASSWORD shipped in .env.example.
+# install.sh validate refuses to proceed when this literal is in env or the
+# env file — an empty value is allowed and means "use the generated bootstrap
+# code path". See docs/SECURITY.md "Configuration hardening checklist".
+BOOTSTRAP_DEFAULT="cfo-admin-dev"
+
 cmd_validate() {
     [ -f "$ENV_FILE" ] || die "missing required key: env file $ENV_FILE not found"
+
+    # Default-password refusal MUST fire before any docker compose / network
+    # call so the operator sees a precise message on a half-configured env.
+    # Source order: live env > .env file. Empty is allowed (signals the
+    # generated-code path); only the literal default is blocked.
+    local boot_pw
+    if [ -n "${CFO_BOOTSTRAP_ADMIN_PASSWORD-}" ]; then
+        boot_pw="$CFO_BOOTSTRAP_ADMIN_PASSWORD"
+    else
+        boot_pw="$(env_get CFO_BOOTSTRAP_ADMIN_PASSWORD)"
+    fi
+    if [ "$boot_pw" = "$BOOTSTRAP_DEFAULT" ]; then
+        printf 'install.sh: CFO_BOOTSTRAP_ADMIN_PASSWORD is the default password (%s) — refusing to start. Change it in %s before re-running.\n' \
+            "$BOOTSTRAP_DEFAULT" "$ENV_FILE" >&2
+        exit 8
+    fi
 
     local missing=()
     for key in "${REQUIRED_KEYS[@]}"; do

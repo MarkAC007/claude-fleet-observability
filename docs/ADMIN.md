@@ -47,6 +47,10 @@ You can invoke each subcommand standalone for debugging:
 | `install.sh bootstrap-admin <email>` | Generates a 16-character base32 one-time code, POSTs it to `/api/admin/bootstrap`, prints the code to stdout, and never persists it. |
 | `install.sh print-strings` | Curls `/api/admin/managed-settings/download?os=...` for linux/macos/windows and `/api/admin/cowork-config`, emitting clearly-delimited blocks. |
 
+![Telemetry settings](./screenshots/admin-telemetry.png)
+![Skill governance](./screenshots/admin-skills.png)
+![User administration](./screenshots/admin-users.png)
+
 Top-level flags:
 
 * `--profile {minimal,with-grafana,with-tempo,with-grafana-and-tempo}` — picks the docker-compose overlay set. Default: `minimal`.
@@ -146,6 +150,8 @@ managed-settings update, bootstrap — writes a row to the Postgres
 `audit_log` table. The dashboard exposes it at `/admin/audit-log` for
 admins, with CSV / JSON export. There is **no DELETE endpoint**; the
 retention regime is "forever or operator-driven SQL truncate".
+
+![Audit log view](./screenshots/admin-audit-log.png)
 
 A few load-bearing Antis:
 
