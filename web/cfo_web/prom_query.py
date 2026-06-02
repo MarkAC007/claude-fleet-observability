@@ -23,12 +23,18 @@ from cfo_web.filters import FilterSpec
 
 METRIC_NAMES: dict[str, str] = {
     "session_count": "claude_code_session_count_total",
-    "cost_usage": "claude_code_cost_usage_total",
-    "token_usage": "claude_code_token_usage_total",
+    # Anthropic ships the cost gauge with the unit suffix `_USD_total`, not
+    # plain `_total` — observed live (GH #35).
+    "cost_usage": "claude_code_cost_usage_USD_total",
+    # Same shape for tokens: the suffix is `_tokens_total`, not `_total`
+    # (GH #27).
+    "token_usage": "claude_code_token_usage_tokens_total",
     "lines_of_code": "claude_code_lines_of_code_count_total",
     "pull_request_count": "claude_code_pull_request_count_total",
     "commit_count": "claude_code_commit_count_total",
-    "active_time": "claude_code_active_time_total_total",
+    # `_seconds_total` is the documented unit suffix for the active-time
+    # counter; the previous value had a duplicated `_total_total`.
+    "active_time": "claude_code_active_time_seconds_total",
     "code_edit_decision": "claude_code_code_edit_tool_decision_total",
 }
 

@@ -30,14 +30,16 @@ def _spec(**kw) -> FilterSpec:
 
 
 def test_known_metric_names_table():
-    # The seven metrics named in DESIGN §4.
+    # The seven metrics named in DESIGN §4. Names corrected against the
+    # live metric series in 2026-06 (GH #27, #35): cost has `_USD_total`,
+    # tokens has `_tokens_total`, active_time has `_seconds_total`.
     assert METRIC_NAMES["session_count"] == "claude_code_session_count_total"
-    assert METRIC_NAMES["cost_usage"] == "claude_code_cost_usage_total"
-    assert METRIC_NAMES["token_usage"] == "claude_code_token_usage_total"
+    assert METRIC_NAMES["cost_usage"] == "claude_code_cost_usage_USD_total"
+    assert METRIC_NAMES["token_usage"] == "claude_code_token_usage_tokens_total"
     assert METRIC_NAMES["lines_of_code"] == "claude_code_lines_of_code_count_total"
     assert METRIC_NAMES["pull_request_count"] == "claude_code_pull_request_count_total"
     assert METRIC_NAMES["commit_count"] == "claude_code_commit_count_total"
-    assert METRIC_NAMES["active_time"] == "claude_code_active_time_total_total"
+    assert METRIC_NAMES["active_time"] == "claude_code_active_time_seconds_total"
 
 
 def test_empty_spec_admin_no_label_selector():

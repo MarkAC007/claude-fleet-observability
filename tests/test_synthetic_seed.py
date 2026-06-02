@@ -63,7 +63,7 @@ def test_generate_metrics_covers_anthropic_metrics():
     names = {m["name"] for m in metrics}
     expected = {
         "claude_code_session_count_total",
-        "claude_code_token_usage_total",
+        "claude_code_token_usage_tokens_total",
         "claude_code_commit_count_total",
         "claude_code_pull_request_count_total",
         "claude_code_lines_of_code_count_total",

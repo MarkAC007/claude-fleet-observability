@@ -1,7 +1,7 @@
 """/api/summary panel — DESIGN §13 KPI quartet.
 
   sessions  ← Prometheus claude_code_session_count_total
-  tokens    ← Prometheus claude_code_token_usage_total
+  tokens    ← Prometheus claude_code_token_usage_tokens_total
   tools     ← ClickHouse claude_code.tool_result count
   errors    ← ClickHouse claude_code.api_error count
 
@@ -56,7 +56,7 @@ def test_admin_summary_returns_fleet_totals():
         ctx=AuthCtx(role="admin"),
         params={},
         ch=_ch_with(tool_count=42, error_count=3),
-        prom=_prom_with({"session_count_total": 17, "token_usage_total": 12345}),
+        prom=_prom_with({"session_count_total": 17, "token_usage_tokens_total": 12345}),
         store=_store(),
     )
     assert out["sessions"] == 17
@@ -70,7 +70,7 @@ def test_member_summary_returns_own_totals():
         ctx=AuthCtx(role="member", account_uuid="acc_A"),
         params={},
         ch=_ch_with(tool_count=5, error_count=1),
-        prom=_prom_with({"session_count_total": 2, "token_usage_total": 200}),
+        prom=_prom_with({"session_count_total": 2, "token_usage_tokens_total": 200}),
         store=_store(),
     )
     assert out["sessions"] == 2
@@ -99,7 +99,7 @@ def test_summary_scope_predicate_first_for_member():
         ctx=AuthCtx(role="member", account_uuid="acc_A"),
         params={},
         ch=ch,
-        prom=_prom_with({"session_count_total": 0, "token_usage_total": 0}),
+        prom=_prom_with({"session_count_total": 0, "token_usage_tokens_total": 0}),
         store=_store(),
     )
     # ch.queries holds the executed SQL+params pairs.

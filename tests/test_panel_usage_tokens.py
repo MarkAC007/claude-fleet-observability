@@ -1,4 +1,4 @@
-"""/api/usage/tokens — Prometheus PromQL on claude_code_token_usage_total."""
+"""/api/usage/tokens — Prometheus PromQL on claude_code_token_usage_tokens_total."""
 
 from __future__ import annotations
 
