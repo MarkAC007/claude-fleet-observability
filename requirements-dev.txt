@@ -25,7 +25,7 @@ respx==0.22.0
 # Test + lint
 pytest==8.3.4
 pytest-asyncio==0.25.0
-ruff==0.8.4
+ruff==0.15.15
 
 # Config parsing for compose / collector tests
 pyyaml==6.0.2
