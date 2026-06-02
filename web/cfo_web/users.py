@@ -34,6 +34,11 @@ class UserStore(Protocol):
     def find_by_subject(self, sub: str) -> UserRow | None: ...
     def find_by_account_uuid(self, account_uuid: str) -> UserRow | None: ...
     def find_by_enduser_id(self, enduser_id: str) -> UserRow | None: ...
+    # The §10 user filter accepts an email; filters.parse_query calls this
+    # to resolve the email into (account_uuid | enduser_id). Stores returning
+    # None mean "no match" — callers MUST treat that as a no-op filter, not a
+    # hard error (GH #30).
+    def find_by_email_normalized(self, email_normalized: str) -> UserRow | None: ...
     def get(self, user_id: int) -> UserRow | None: ...
     def insert(self, **fields: Any) -> UserRow: ...
     def update_role(self, user_id: int, role: str) -> None: ...
@@ -61,6 +66,12 @@ class InMemoryUserStore:
     def find_by_enduser_id(self, enduser_id: str) -> UserRow | None:
         for r in self._rows.values():
             if r.enduser_id == enduser_id:
+                return r
+        return None
+
+    def find_by_email_normalized(self, email_normalized: str) -> UserRow | None:
+        for r in self._rows.values():
+            if r.email_normalized == email_normalized:
                 return r
         return None
 
@@ -205,6 +216,18 @@ class PgUserStore:
                     "email_normalized, display_name, role FROM users "
                     "WHERE enduser_id = %s",
                     (enduser_id,),
+                )
+                hit = cur.fetchone()
+        return self._row_from_tuple(hit) if hit else None
+
+    def find_by_email_normalized(self, email_normalized: str) -> UserRow | None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
+                    "email_normalized, display_name, role FROM users "
+                    "WHERE email_normalized = %s",
+                    (email_normalized,),
                 )
                 hit = cur.fetchone()
         return self._row_from_tuple(hit) if hit else None
