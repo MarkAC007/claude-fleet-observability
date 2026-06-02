@@ -43,40 +43,57 @@ def _prom_with(values: dict[str, float]) -> InMemoryPromClient:
     return InMemoryPromClient(responses=responses)
 
 
-def _ch_with(tool_count: int, error_count: int) -> InMemoryChClient:
-    responses = [
-        ("tool_result", [{"n": tool_count}]),
-        ("api_error", [{"n": error_count}]),
-    ]
-    return InMemoryChClient(responses=responses)
+def _ch_with(*, sess_count: int = 0, tool_count: int = 0, error_count: int = 0) -> InMemoryChClient:
+    # The summary panel now reads sessions from ClickHouse (COUNT DISTINCT
+    # session_id) instead of an unpopulated Prom metric. Route the three
+    # COUNT queries by the event_names parameter they're issued with.
+    return InMemoryChClient(
+        responses=[
+            (
+                lambda _sql, p: "claude_code.user_prompt" in (p or {}).values(),
+                [{"n": sess_count}],
+            ),
+            (
+                lambda _sql, p: "claude_code.tool_result" in (p or {}).values()
+                and "DISTINCT" not in _sql,
+                [{"n": tool_count}],
+            ),
+            (
+                lambda _sql, p: "claude_code.api_error" in (p or {}).values(),
+                [{"n": error_count}],
+            ),
+        ]
+    )
 
 
 def test_admin_summary_returns_fleet_totals():
     out = summary(
         ctx=AuthCtx(role="admin"),
         params={},
-        ch=_ch_with(tool_count=42, error_count=3),
-        prom=_prom_with({"session_count_total": 17, "token_usage_tokens_total": 12345}),
+        ch=_ch_with(sess_count=17, tool_count=42, error_count=3),
+        prom=_prom_with({"token_usage_tokens_total": 12345, "cost_usage_USD_total": 1.25}),
         store=_store(),
     )
     assert out["sessions"] == 17
     assert out["tokens"] == 12345
     assert out["tools"] == 42
     assert out["errors"] == 3
+    assert out["cost_usd"] == 1.25
 
 
 def test_member_summary_returns_own_totals():
     out = summary(
         ctx=AuthCtx(role="member", account_uuid="acc_A"),
         params={},
-        ch=_ch_with(tool_count=5, error_count=1),
-        prom=_prom_with({"session_count_total": 2, "token_usage_tokens_total": 200}),
+        ch=_ch_with(sess_count=2, tool_count=5, error_count=1),
+        prom=_prom_with({"token_usage_tokens_total": 200, "cost_usage_USD_total": 0.05}),
         store=_store(),
     )
     assert out["sessions"] == 2
     assert out["tokens"] == 200
     assert out["tools"] == 5
     assert out["errors"] == 1
+    assert out["cost_usd"] == 0.05
 
 
 def test_unlinked_member_summary_returns_zeros():
@@ -88,7 +105,10 @@ def test_unlinked_member_summary_returns_zeros():
         prom=InMemoryPromClient(seed=[{"metric": {}, "values": [["0", "999"]]}]),
         store=_store(),
     )
-    assert out == {"sessions": 0, "tokens": 0, "tools": 0, "errors": 0, "scope": "denied"}
+    assert out == {
+        "sessions": 0, "tokens": 0, "tools": 0, "errors": 0,
+        "cost_usd": 0.0, "scope": "denied",
+    }
 
 
 def test_summary_scope_predicate_first_for_member():

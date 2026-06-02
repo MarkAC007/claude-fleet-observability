@@ -62,6 +62,8 @@ from cfo_web.skills_store import (
     set_optins_store,
     set_skills_store,
 )
+from cfo_web.panels.cost import cost as cost_panel
+from cfo_web.panels.errors import errors as errors_panel
 from cfo_web.panels.filter_options import filter_options
 from cfo_web.panels.hooks import hooks_activity
 from cfo_web.panels.productivity import productivity
@@ -564,6 +566,30 @@ def api_summary(request: Request) -> dict:
         _params_from_query(request),
         ch=deps["ch"],
         prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/cost")
+def api_cost(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return cost_panel(
+        ctx,
+        _params_from_query(request),
+        prom=deps["prom"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/errors")
+def api_errors(request: Request) -> dict:
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return errors_panel(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
         store=get_user_store(),
     )
 

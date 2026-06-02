@@ -6,7 +6,8 @@ import { TokenUsageChart } from "../components/panels/TokenUsageChart";
 import { ToolLatency } from "../components/panels/ToolLatency";
 import { EditAcceptance } from "../components/panels/EditAcceptance";
 import { HookActivity } from "../components/panels/HookActivity";
-import { Productivity } from "../components/panels/Productivity";
+import { CostPanel } from "../components/panels/CostPanel";
+import { ErrorsPanel } from "../components/panels/ErrorsPanel";
 
 export const Route = createRoute({
   getParentRoute: () => RootRoute,
@@ -21,9 +22,10 @@ function Dashboard() {
       <KpiRow spec={spec} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TokenUsageChart spec={spec} />
-        <Productivity spec={spec} />
+        <CostPanel spec={spec} />
         <ToolLatency spec={spec} />
         <EditAcceptance spec={spec} />
+        <ErrorsPanel spec={spec} />
         <HookActivity spec={spec} />
       </div>
       <SessionsTable spec={spec} />
