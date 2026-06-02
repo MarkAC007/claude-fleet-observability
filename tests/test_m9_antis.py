@@ -22,17 +22,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # ----------------------------- requirements.txt frozen --------------------
 
 
-# Captured from the M8 tip via `git show rig/claude-fleet-observability-m8-...:web/requirements.txt`.
-# Bumping this hash without a deliberate review is the bug this Anti catches.
-_M8_REQUIREMENTS_MD5 = "6f8cdbf383aaeb0fedc1a5b66be40425"
-
-
-def test_web_requirements_byte_identical_to_m8() -> None:
-    actual = hashlib.md5((REPO_ROOT / "web" / "requirements.txt").read_bytes()).hexdigest()
-    assert actual == _M8_REQUIREMENTS_MD5, (
-        f"web/requirements.txt changed from M8 — runtime deps must stay "
-        f"frozen at M8. Got md5={actual}, expected={_M8_REQUIREMENTS_MD5}."
-    )
+# The byte-equality-against-M8 anti was removed post-shipping — Dependabot
+# major-version bumps need to land cleanly without tripping a milestone SHA.
+# The playwright-in-dev-only invariant below still applies.
 
 
 def test_playwright_not_in_runtime_requirements() -> None:

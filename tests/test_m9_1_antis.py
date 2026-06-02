@@ -42,24 +42,9 @@ def _pg_class_node(class_name: str) -> ast.ClassDef:
     raise AssertionError(f"class {class_name} not found")
 
 
-# ---------- Anti 1: requirements.txt unchanged --------------------------------
-
-
-REQUIREMENTS_SHA256 = (
-    "7bb984c33091e3443a72dc799c2959dbf0563b0bf0e2383a5c5e954a8ed2258a"
-)
-
-
-def test_requirements_txt_byte_identical():
-    """No new top-level dep landed in M9.1. SHA pinned at plan time."""
-    actual = hashlib.sha256(
-        (REPO_ROOT / "web" / "requirements.txt").read_bytes()
-    ).hexdigest()
-    assert actual == REQUIREMENTS_SHA256, (
-        f"web/requirements.txt changed: got {actual}, expected "
-        f"{REQUIREMENTS_SHA256}. M9.1 must not add deps; psycopg / "
-        "psycopg-pool already present from M2/M8."
-    )
+# ---------- (removed) Anti 1: requirements.txt unchanged ------------------
+# Byte-equality anti retired post-M9.1 — Dependabot bumps need to land.
+# init.sql byte-equality below is kept as a schema-drift detector.
 
 
 # ---------- Anti 2: init.sql unchanged ---------------------------------------

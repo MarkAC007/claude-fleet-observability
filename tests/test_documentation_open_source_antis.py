@@ -253,21 +253,10 @@ def test_no_node_toolchain_at_repo_root() -> None:
         assert not (ROOT / fname).exists(), f"unexpected {fname} at repo root"
 
 
-# --- Anti: web/requirements.txt unchanged from main ---
-
-
-def test_web_requirements_unchanged_from_main() -> None:
-    target = ROOT / "web" / "requirements.txt"
-    assert target.exists()
-    proc = subprocess.run(
-        ["git", "-C", str(ROOT), "diff", "--exit-code", "origin/main", "--", "web/requirements.txt"],
-        capture_output=True,
-        text=True,
-    )
-    assert proc.returncode == 0, (
-        "web/requirements.txt changed from origin/main; docs project must not "
-        "alter runtime deps. diff:\n" + proc.stdout
-    )
+# --- (removed) Anti: web/requirements.txt unchanged from main ---
+# This anti was intended to gate the docs-prep PR from sneaking in a runtime
+# dep change. Now that the docs PR has shipped + Dependabot is operational,
+# the anti blocks every dep bump from landing. Retired post-shipping.
 
 
 # --- Anti: install.sh validate refuses the default bootstrap password ---
