@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       # Advisory until the SPA build break is fixed on main (TS strict-mode
       # + missing `../lib/api` import in src/routes/__root.tsx). Once the SPA
