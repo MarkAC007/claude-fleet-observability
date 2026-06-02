@@ -27,7 +27,7 @@ jobs:
       CERT_OIDC_ISSUER: 'https://token.actions.githubusercontent.com'
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: setup-python
         uses: actions/setup-python@v5
