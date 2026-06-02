@@ -22,8 +22,12 @@
 :7780 {
     encode gzip
 
+    # Caddy answers /healthz directly so a healthy edge with a sick upstream
+    # still passes the runs_end_to_end probe. Body is JSON so the response
+    # type-checks alongside other API responses (#33).
     handle /healthz {
-        respond 200
+        header Content-Type application/json
+        respond `{"status":"ok","caddy":true}` 200
     }
 
     handle /v1/* {
