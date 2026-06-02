@@ -72,6 +72,12 @@ function AdminNav({ role }: { role: Role }) {
       <Link to="/admin/brand" className="hover:text-zinc-200">
         Brand
       </Link>
+      <Link to="/admin/users" className="hover:text-zinc-200">
+        Users
+      </Link>
+      <Link to="/admin/audit-log" className="hover:text-zinc-200">
+        Audit log
+      </Link>
     </nav>
   );
 }
