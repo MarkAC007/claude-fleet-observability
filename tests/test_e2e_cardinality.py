@@ -78,11 +78,17 @@ def _otlp_metric_payload(session_id: str, metric_name: str = "claude_code.sessio
 
 
 def _post_otlp_metrics(payload: dict):
+    import os as _os
+    token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     req = urllib.request.Request(
         "http://localhost:7780/v1/metrics",
         data=json.dumps(payload).encode("utf-8"),
         method="POST",
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            # GH #51: OTLP receivers require a bearer token.
+            "Authorization": f"Bearer {token}",
+        },
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:

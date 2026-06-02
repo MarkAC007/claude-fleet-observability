@@ -91,12 +91,43 @@ def test_unauthenticated_root_returns_401():
     assert r.status_code == 401, (r.status_code, r.text)
 
 
-def test_otlp_ingest_path_still_unauthenticated():
-    """Anti: /v1/* OTLP must NOT be behind forward_auth. Empty body → 400/415
-    from the collector itself, but never a Caddy-side 401."""
+def test_otlp_ingest_path_bypasses_dashboard_oidc():
+    """Anti: /v1/* OTLP must NOT be behind the dashboard's forward_auth
+    middleware — that's the OIDC trust boundary for the SPA, not the
+    ingest path. GH #51 added bearer-token auth on the OTLP receivers
+    themselves, so an unauthenticated POST returns 401 *from the
+    collector*, not from Caddy's forward_auth. Either way, the response
+    must signal collector-level auth (401 with no Set-Cookie, no
+    redirect to /auth/login) — never the dashboard's redirect flow."""
     r = httpx.post(f"{BASE}/v1/logs", content=b"", timeout=5.0)
+    # Unauth POST is rejected by the OTLP receiver — 401 from collector.
+    assert r.status_code == 401, (
+        f"OTLP /v1/logs must require a bearer token after #51; "
+        f"got status={r.status_code}, body={r.text!r}"
+    )
+    # The response is from the collector, NOT from Caddy's dashboard OIDC
+    # gate. Caddy's gate sets a redirect to /auth/login; the collector
+    # returns a plain 401.
+    assert "Location" not in r.headers or "/auth/login" not in r.headers.get("Location", ""), (
+        "OTLP 401 must come from the collector, not the dashboard OIDC redirect"
+    )
+
+
+def test_otlp_ingest_with_bearer_token_is_accepted():
+    """Counterpart to the unauth test: a POST with the correct
+    Authorization: Bearer header must reach the collector and be
+    accepted (200, or 400/415 if the body is empty — but never 401)."""
+    import os as _os
+    token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
+    r = httpx.post(
+        f"{BASE}/v1/logs",
+        content=b"",
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=5.0,
+    )
     assert r.status_code != 401, (
-        f"OTLP /v1/logs returned 401 — it must be unauthenticated. got={r.status_code}"
+        f"OTLP /v1/logs with valid bearer must NOT return 401; "
+        f"got status={r.status_code}, body={r.text!r}"
     )
 
 
