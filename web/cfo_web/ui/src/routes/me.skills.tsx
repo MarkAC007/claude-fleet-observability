@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Skill = {
@@ -49,7 +50,9 @@ async function deleteOptin(name: string): Promise<string[]> {
   return doc.opted_in;
 }
 
-export const Route = createFileRoute("/me/skills")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/me/skills",
   component: MySkillsPage,
 });
 

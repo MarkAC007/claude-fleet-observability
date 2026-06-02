@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -52,7 +53,9 @@ async function apply(): Promise<{ sha256: string; pending_restart: boolean }> {
   return res.json();
 }
 
-export const Route = createFileRoute("/admin/redaction")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/redaction",
   component: RedactionPage,
 });
 

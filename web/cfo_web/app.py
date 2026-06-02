@@ -146,6 +146,20 @@ def _mount_spa() -> None:
     app.mount("/assets", StaticFiles(directory=_DIST / "assets", check_dir=False), name="spa-assets")
     app.mount("/static", StaticFiles(directory=_DIST.parent, check_dir=False), name="spa-static")
 
+    # Browser-history catch-all. TanStack Router uses `createBrowserHistory`,
+    # so direct navigation or refresh on /admin/users etc. hits the server,
+    # not the SPA. Serve index.html for any non-API/non-auth GET so the SPA
+    # owns client-side routing. Reserved prefixes return 404 so unmatched API
+    # paths (incl. path-traversal attempts) don't accidentally fall through
+    # to the SPA HTML.
+    _SPA_RESERVED_PREFIXES = ("api/", "auth/", "assets/", "static/", "brand/", "v1/", "healthz")
+
+    @app.get("/{full_path:path}")
+    def _spa_catchall(full_path: str) -> Response:
+        if any(full_path.startswith(p) for p in _SPA_RESERVED_PREFIXES):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return FileResponse(_DIST / "index.html")
+
 
 @app.get("/healthz")
 def healthz() -> dict[str, bool]:
@@ -168,6 +182,31 @@ def api_brand() -> dict:
         "login_tagline": cfg.login_tagline,
         "assets_dir": cfg.assets_dir,
     }
+
+
+@app.get("/api/me")
+def api_me(request: Request) -> JSONResponse:
+    """Return the current session's identity for the SPA. The SPA uses the
+    role to gate admin-only navigation. 401 if no/expired/invalid session."""
+    blob = request.cookies.get(SESSION_COOKIE)
+    if not blob:
+        return JSONResponse({"error": "unauthenticated"}, status_code=401)
+    try:
+        payload = json.loads(_session_signer().loads(blob, max_age=SESSION_MAX_AGE))
+    except (BadSignature, ValueError):
+        return JSONResponse({"error": "invalid_session"}, status_code=401)
+    user_id = payload.get("user_id")
+    if user_id is None:
+        return JSONResponse({"error": "invalid_session"}, status_code=401)
+    row = get_user_store().get(user_id)
+    if row is None:
+        return JSONResponse({"error": "unknown_user"}, status_code=401)
+    return JSONResponse({
+        "id": row.id,
+        "email": row.email,
+        "display_name": row.display_name,
+        "role": row.role,
+    })
 
 
 @app.get("/auth/forward")

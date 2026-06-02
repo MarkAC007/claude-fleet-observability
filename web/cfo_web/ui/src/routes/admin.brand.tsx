@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useQuery } from "@tanstack/react-query";
 
 type Brand = {
@@ -29,7 +30,9 @@ async function fetchAdminBrand(): Promise<AdminBrand> {
   return res.json();
 }
 
-export const Route = createFileRoute("/admin/brand")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/brand",
   component: BrandPage,
 });
 

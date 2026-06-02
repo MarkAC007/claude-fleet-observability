@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -110,6 +111,8 @@ function ConnectPage() {
   );
 }
 
-export const Route = createFileRoute("/me/connect")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/me/connect",
   component: ConnectPage,
 });

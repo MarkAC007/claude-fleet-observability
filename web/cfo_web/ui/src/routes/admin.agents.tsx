@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type TokenRow = {
@@ -81,6 +82,8 @@ function AdminAgentsPage() {
   );
 }
 
-export const Route = createFileRoute("/admin/agents")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/agents",
   component: AdminAgentsPage,
 });

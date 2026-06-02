@@ -16,7 +16,7 @@ def test_users_route_exists():
 
 
 def test_users_route_registers_path():
-    assert 'createFileRoute("/admin/users")' in SPA_ROUTE.read_text()
+    assert 'path: "/admin/users"' in SPA_ROUTE.read_text()
 
 
 def test_users_route_targets_api_endpoints():

@@ -4,9 +4,40 @@ import {
   Link,
   useRouterState,
 } from "@tanstack/react-router";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { FilterSpec, Role } from "../lib/api";
 import { readRoleFromCookieOrFallback } from "../lib/api";
+
+interface MeResponse {
+  id: number;
+  email: string;
+  display_name: string;
+  role: Role;
+}
+
+async function fetchMe(): Promise<MeResponse | null> {
+  const r = await fetch("/api/me", { credentials: "same-origin" });
+  if (!r.ok) return null;
+  return r.json();
+}
+
+// React context for child routes that need the live filter spec + role.
+// TanStack Router's `<Outlet context={...} />` prop is for a different
+// mechanism than `useRouteContext` (which reads route-config context, not
+// runtime props) — using a plain React context avoids that confusion.
+interface DashboardContext {
+  spec: FilterSpec;
+  setSpec: (s: FilterSpec) => void;
+  role: Role;
+}
+const Ctx = createContext<DashboardContext | null>(null);
+
+export function useDashboardContext(): DashboardContext {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useDashboardContext outside RootShell");
+  return v;
+}
 
 export const Route = createRootRoute({
   component: RootShell,
@@ -94,7 +125,8 @@ function CatalogNav({ role }: { role: Role }) {
 }
 
 function RootShell() {
-  const role = readRoleFromCookieOrFallback();
+  const meQ = useQuery({ queryKey: ["me"], queryFn: fetchMe, staleTime: 60_000 });
+  const role: Role = meQ.data?.role ?? readRoleFromCookieOrFallback();
   const [spec, setSpec] = useState<FilterSpec>({});
   const routerState = useRouterState();
   const pathname = routerState.location.pathname;
@@ -118,9 +150,11 @@ function RootShell() {
       {!onAdminRoute && !onMeRoute && (
         <FilterBar role={role} spec={spec} onChange={setSpec} />
       )}
-      <main className="px-6 py-6">
-        <Outlet context={{ spec, role }} />
-      </main>
+      <Ctx.Provider value={{ spec, setSpec, role }}>
+        <main className="px-6 py-6">
+          <Outlet />
+        </main>
+      </Ctx.Provider>
     </div>
   );
 }

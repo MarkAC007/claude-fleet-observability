@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
+import { Route as RootRoute } from "./__root";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -47,7 +48,9 @@ async function patchRole(userId: number, role: Role): Promise<UserRow> {
   return res.json();
 }
 
-export const Route = createFileRoute("/admin/users")({
+export const Route = createRoute({
+  getParentRoute: () => RootRoute,
+  path: "/admin/users",
   component: UsersPage,
 });
 
