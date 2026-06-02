@@ -11,13 +11,19 @@ services:
     image: otel/opentelemetry-collector-contrib:0.123.0
     container_name: cfo-otel-collector
     restart: unless-stopped
-    command: ["--config=/etc/otelcol/config.yaml"]
+    # M4: second --config layers the dashboard-generated redaction overlay
+    # on top of the M1 base config. Operator restarts this service to apply
+    # rule changes (DESIGN §9 "apply it on stack reload").
+    command:
+      - --config=/etc/otelcol/config.yaml
+      - --config=/etc/otelcol/redaction-overlay.yaml
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-cfo}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-cfo}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-cfo}
     volumes:
       - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+      - ./otel-collector/redaction-overlay.yaml:/etc/otelcol/redaction-overlay.yaml
     # OTLP receivers + Prometheus exporter are reached via the docker-compose
     # network from prometheus and caddy; not exposed on the host directly in M1.
     expose:
@@ -98,6 +104,86 @@ services:
       - caddy-config:/config
     depends_on:
       - otel-collector
+      - web
+      - mock-oidc
+
+  # M2 — FastAPI backend. Owns OIDC ForwardAuth, /auth/*, session cookie,
+  # user provisioning, and the scope_to_user() query injector.
+  # M5: build context shifted to the repo root so the Dockerfile can COPY
+  # the top-level skill-bundle/ directory into the image.
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    container_name: cfo-web
+    restart: unless-stopped
+    environment:
+      # OIDC client config — Discovery + JWKS. The issuer URL must be reachable
+      # from BOTH the browser and the web container, with matching iss claim.
+      # Dev default uses CFO_PUBLIC_BASE_URL (host LAN IP) so the same URL works
+      # from both sides via Caddy's /oidc proxy. Production: set
+      # CFO_OIDC_ISSUER_URL to the real provider (Authentik/Keycloak/Okta/etc).
+      CFO_OIDC_ISSUER_URL: ${CFO_OIDC_ISSUER_URL:-${CFO_PUBLIC_BASE_URL:-http://localhost:7780}/oidc}
+      CFO_OIDC_CLIENT_ID: ${CFO_OIDC_CLIENT_ID:-cfo-web}
+      CFO_OIDC_CLIENT_SECRET: ${CFO_OIDC_CLIENT_SECRET:-cfo-web-secret}
+      CFO_OIDC_REDIRECT_URI: ${CFO_OIDC_REDIRECT_URI:-${CFO_PUBLIC_BASE_URL:-http://localhost:7780}/auth/callback}
+      CFO_OIDC_GROUPS_CLAIM: ${CFO_OIDC_GROUPS_CLAIM:-groups}
+      CFO_OIDC_ROLE_ADMIN_GROUPS: ${CFO_OIDC_ROLE_ADMIN_GROUPS:-admins,fleet-admins}
+      CFO_OIDC_ROLE_MEMBER_GROUPS: ${CFO_OIDC_ROLE_MEMBER_GROUPS:-members}
+      CFO_OIDC_ROLE_VIEWER_GROUPS: ${CFO_OIDC_ROLE_VIEWER_GROUPS:-viewers}
+      # Session signing — change in prod. Cookie TTL 12h, HttpOnly, SameSite=Lax.
+      CFO_SESSION_SECRET: ${CFO_SESSION_SECRET:-dev-secret-change-me}
+      # Optional bootstrap admin (local-account fallback). Empty disables.
+      CFO_BOOTSTRAP_ADMIN_EMAIL: ${CFO_BOOTSTRAP_ADMIN_EMAIL:-}
+      CFO_BOOTSTRAP_ADMIN_PASSWORD: ${CFO_BOOTSTRAP_ADMIN_PASSWORD:-}
+      # Postgres DSN
+      CFO_DB_DSN: ${CFO_DB_DSN:-postgresql://cfo:cfo@postgres:5432/cfo}
+      # M4: where POST /api/admin/redaction/apply writes the rendered overlay.
+      # Same in-container path the collector reads from its second --config.
+      CFO_REDACTION_OVERLAY_PATH: /etc/otelcol/redaction-overlay.yaml
+      # M5: shared bearer token for the one-shot reconcile script
+      # (bin/reconcile-skills.py) calling /api/skills/manifest +
+      # /api/skills/content/*. M6 replaces with per-user cc_agent_tokens.
+      CFO_AGENT_TOKEN: ${CFO_AGENT_TOKEN:-dev-agent-token-change-me}
+      # M5: grace window for deprecated skills before reconciler removes them.
+      CFO_SKILL_GRACE_DAYS: ${CFO_SKILL_GRACE_DAYS:-7}
+      # M7: org branding (DESIGN §8). Env-driven theme; brand table is a
+      # per-field fallback for fields the operator did not pin here.
+      ORG_NAME: ${ORG_NAME:-Acme Corp}
+      ORG_LOGO_URL: ${ORG_LOGO_URL:-/brand/acme-logo.svg}
+      ORG_FAVICON_URL: ${ORG_FAVICON_URL:-/brand/favicon.ico}
+      ORG_PRIMARY: ${ORG_PRIMARY:-#1e40af}
+      ORG_ACCENT: ${ORG_ACCENT:-#f97316}
+      ORG_DOMAIN: ${ORG_DOMAIN:-claude.acme.com}
+      ORG_LOGIN_TAGLINE: ${ORG_LOGIN_TAGLINE:-Engineering observability for our Anthropic deployment.}
+    volumes:
+      - ./otel-collector/redaction-overlay.yaml:/etc/otelcol/redaction-overlay.yaml
+      # M7: brand assets mounted read-only; admin UI exposes the filesystem
+      # paths so ops drops logo/favicon files here (no upload-via-admin-UI v1).
+      - ./brand:/app/brand:ro
+    expose:
+      - "8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-oidc:
+        condition: service_started
+
+  # M2 — in-repo mock OIDC provider for dev / CI. Production replaces by setting
+  # CFO_OIDC_ISSUER_URL to Authentik / Keycloak / Okta / Azure / Google.
+  mock-oidc:
+    build: ./mock-oidc
+    container_name: cfo-mock-oidc
+    restart: unless-stopped
+    environment:
+      # iss claim must match what the OIDC client (web) expects — same
+      # CFO_PUBLIC_BASE_URL/oidc surface that Caddy /oidc proxy exposes.
+      MOCK_OIDC_ISSUER: ${MOCK_OIDC_ISSUER:-${CFO_PUBLIC_BASE_URL:-http://localhost:7780}/oidc}
+      MOCK_OIDC_CLIENT_ID: ${MOCK_OIDC_CLIENT_ID:-cfo-web}
+      MOCK_OIDC_CLIENT_SECRET: ${MOCK_OIDC_CLIENT_SECRET:-cfo-web-secret}
+      MOCK_OIDC_USERS_JSON: ${MOCK_OIDC_USERS_JSON:-[{"sub":"oauth-user-1","email":"alice@example.com","name":"Alice","groups":["admins"],"account_uuid":"acc_01H2X3Y4Z"}]}
+    expose:
+      - "8080"
 
 volumes:
   prometheus-data:

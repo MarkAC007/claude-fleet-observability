@@ -13,6 +13,9 @@ EXPECTED_TABLES = [
     "audit_log",
     "brand",
     "cc_agent_tokens",
+    # M2 additions
+    "local_accounts",
+    "user_sessions",
 ]
 
 
@@ -69,6 +72,37 @@ def test_audit_log_has_before_after_json():
     assert re.search(r"\bactor_user_id\b", body, re.IGNORECASE), "audit_log.actor_user_id missing"
     assert re.search(r"\bbefore_json\b", body, re.IGNORECASE), "audit_log.before_json missing"
     assert re.search(r"\bafter_json\b", body, re.IGNORECASE), "audit_log.after_json missing"
+
+
+def test_local_accounts_table_links_to_users():
+    body = _table_block("local_accounts")
+    assert re.search(r"\bemail\b[^,]*\bUNIQUE\b", body, re.IGNORECASE), (
+        "local_accounts.email must be UNIQUE"
+    )
+    assert re.search(r"\bemail_normalized\b[^,]*\bUNIQUE\b", body, re.IGNORECASE), (
+        "local_accounts.email_normalized must be UNIQUE"
+    )
+    assert re.search(r"\bpassword_hash\b[^,]*\bNOT\s+NULL\b", body, re.IGNORECASE), (
+        "local_accounts.password_hash must be NOT NULL"
+    )
+    assert re.search(r"user_id\s+BIGINT[^,]*REFERENCES\s+users\s*\(\s*id\s*\)", body, re.IGNORECASE), (
+        "local_accounts.user_id must FK to users(id)"
+    )
+
+
+def test_user_sessions_table_has_revocation_columns():
+    body = _table_block("user_sessions")
+    assert re.search(r"user_id\s+BIGINT[^,]*REFERENCES\s+users", body, re.IGNORECASE), (
+        "user_sessions.user_id must FK to users"
+    )
+    assert re.search(r"\btoken_hash\b[^,]*\bUNIQUE\b", body, re.IGNORECASE), (
+        "user_sessions.token_hash must be UNIQUE"
+    )
+    assert re.search(r"\bissued_at\b", body, re.IGNORECASE)
+    assert re.search(r"\bexpires_at\b[^,]*\bNOT\s+NULL\b", body, re.IGNORECASE), (
+        "user_sessions.expires_at must be NOT NULL"
+    )
+    assert re.search(r"\brevoked_at\b", body, re.IGNORECASE)
 
 
 def test_no_tenant_id_anywhere():

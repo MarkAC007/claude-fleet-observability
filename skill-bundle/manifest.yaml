@@ -1,0 +1,25 @@
+# Bundled skills shipped inside the cfo-web image.
+#
+# Each entry maps to <requirement>/<name>/ on disk. `mandatory` skills are
+# auto-deployed by the reconciler; `recommended` skills appear in the
+# user-facing catalog and require opt-in.
+#
+# Version bumps are intentional: cosign signing arrives in M6, at which
+# point this manifest gains a `signature` field per skill. For M5 the
+# signature column on skills_registry stays NULL.
+
+skills:
+  - name: security-review
+    version: 1.0.0
+    requirement: mandatory
+    description: Review the current diff for security regressions before merge.
+
+  - name: pr-template
+    version: 1.0.0
+    requirement: mandatory
+    description: Apply the org's standard PR description template (test plan, rollout, risk).
+
+  - name: commit-helper
+    version: 0.1.0
+    requirement: recommended
+    description: Suggest conventional-commit-style commit messages from the staged diff.

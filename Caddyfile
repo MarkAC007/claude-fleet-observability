@@ -1,8 +1,18 @@
-# claude-fleet-observability — Caddy (M1)
+# claude-fleet-observability — Caddy (M2)
 #
-# Plain HTTP on :7780 — no TLS in M1 (Anti: in plan). TLS + OIDC ForwardAuth
-# land in M2. Reverse-proxies the OTLP-HTTP receiver paths to the collector
-# and answers /healthz directly so the runs_end_to_end gate has a probe.
+# Plain HTTP on :7780 (no TLS until M9). Two pipelines through the same front
+# door:
+#
+#   * /healthz → 200 directly (runs_end_to_end probe; unauthenticated).
+#   * /v1/*    → otel-collector (OTLP ingest; auth via org-shared bearer in
+#                OTLP headers, NOT via dashboard OIDC). DESIGN §5.1.
+#   * /auth/*  → web:8000 directly (must bypass forward_auth — otherwise
+#                /auth/login would loop into itself).
+#   * /*       → forward_auth web:8000 (gate via /auth/forward) then
+#                reverse_proxy web:8000. Caddy copies X-Auth-* headers.
+#
+# All routes are wrapped in `handle {}` because handle is mutually exclusive
+# — that's how /healthz and /v1/* bypass the forward_auth catch-all.
 
 {
     auto_https off
@@ -12,11 +22,70 @@
 :7780 {
     encode gzip
 
-    respond /healthz 200
+    handle /healthz {
+        respond 200
+    }
 
-    # OTLP-HTTP receivers live on otel-collector:4318. Caddy forwards the raw
-    # protobuf/json body straight through.
-    reverse_proxy /v1/logs* otel-collector:4318
-    reverse_proxy /v1/metrics* otel-collector:4318
-    reverse_proxy /v1/traces* otel-collector:4318
+    handle /v1/* {
+        reverse_proxy otel-collector:4318
+    }
+
+    handle /auth/* {
+        reverse_proxy web:8000
+    }
+
+    # OIDC issuer proxy. Exposes the in-network OIDC provider (mock-oidc in
+    # dev/CI; replaced in production by pointing CFO_OIDC_ISSUER_URL at the
+    # real provider) on the same browser-reachable :7780 surface as the rest
+    # of the dashboard. The same URL — CFO_PUBLIC_BASE_URL/oidc — works from
+    # both the user's browser and the web container's server-side discovery
+    # + token exchange. `handle_path` strips /oidc before forwarding so
+    # mock-oidc's root-path endpoints (/.well-known/openid-configuration,
+    # /authorize, /token, /jwks.json) keep working unchanged. In production,
+    # remove this handle and point CFO_OIDC_ISSUER_URL at the real provider.
+    handle_path /oidc/* {
+        reverse_proxy mock-oidc:8080
+    }
+
+    # M7: brand assets must render on the login page while the user is anon
+    # — so they bypass forward_auth. `handle` blocks are mutually exclusive,
+    # so this is a localized public surface (logo + favicon), not a wildcard
+    # widening of the gated catchall below.
+    handle /brand/* {
+        reverse_proxy web:8000
+    }
+
+    # M7: /api/brand is the unauthenticated bootstrap endpoint — the SPA
+    # fetches it before any session exists and the server-rendered login
+    # page consumes it during render. Exact-match handle (not /api/* — that
+    # would unintentionally widen all of /api/ to anon).
+    handle /api/brand {
+        reverse_proxy web:8000
+    }
+
+    # M9: skills manifest + content are bearer-auth surfaces (DESIGN §7),
+    # used by the reconciler running on user machines. The bearer auth is
+    # enforced by cfo_web.skills' _require_agent_bearer dependency, NOT by
+    # OIDC ForwardAuth — wrapping these in /auth/forward would 401 every
+    # legitimate reconcile call because the agent has a token, not a cookie.
+    handle /api/skills/manifest* {
+        reverse_proxy web:8000
+    }
+    handle /api/skills/content/* {
+        reverse_proxy web:8000
+    }
+    # M9: /api/admin/bootstrap is the first-run admin mint surface (M9 step 4).
+    # It is gated by CFO_FIRST_RUN + the one-time code; OIDC ForwardAuth would
+    # 401 every install.sh call (the operator has no session yet).
+    handle /api/admin/bootstrap {
+        reverse_proxy web:8000
+    }
+
+    handle {
+        forward_auth web:8000 {
+            uri /auth/forward
+            copy_headers X-Auth-User-Id X-Auth-Role X-Auth-Account-Uuid X-Auth-Enduser-Id
+        }
+        reverse_proxy web:8000
+    }
 }

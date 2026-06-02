@@ -20,19 +20,39 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS users_email_normalized_idx ON users (email_normalized);
 
 CREATE TABLE IF NOT EXISTS skills_registry (
-    id                  BIGSERIAL PRIMARY KEY,
-    name                TEXT NOT NULL,
-    version             TEXT NOT NULL,
-    status              TEXT NOT NULL CHECK (status IN ('draft', 'review', 'approved', 'rejected', 'deprecated')),
-    source              TEXT NOT NULL CHECK (source IN ('bundled', 'uploaded', 'git')),
-    owner_user_id       BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    description         TEXT,
-    manifest_json       JSONB,
-    signature           TEXT,
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    approved_at         TIMESTAMPTZ,
-    approved_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    id                    BIGSERIAL PRIMARY KEY,
+    name                  TEXT NOT NULL,
+    version               TEXT NOT NULL,
+    status                TEXT NOT NULL CHECK (status IN ('draft', 'review', 'approved', 'rejected', 'deprecated')),
+    source                TEXT NOT NULL CHECK (source IN ('bundled', 'uploaded', 'git')),
+    -- M5: mandatory = auto-deployed by reconciler; recommended = opt-in (§7).
+    requirement           TEXT NOT NULL DEFAULT 'mandatory' CHECK (requirement IN ('mandatory', 'recommended')),
+    owner_user_id         BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    description           TEXT,
+    manifest_json         JSONB,
+    signature             TEXT,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- M5: lifecycle audit columns for the §7 state machine.
+    submitted_at          TIMESTAMPTZ,
+    approved_at           TIMESTAMPTZ,
+    approved_by_user_id   BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    rejected_at           TIMESTAMPTZ,
+    rejected_by_user_id   BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    rejection_reason      TEXT,
+    deprecated_at         TIMESTAMPTZ,
+    deprecated_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
     UNIQUE (name, version)
+);
+
+-- M5: per-user opt-in for `recommended` skills. Keyed by `skill_name` (not
+-- skill_id) so opting in survives version bumps — the manifest endpoint
+-- always serves the latest approved version of an opted-in name.
+CREATE TABLE IF NOT EXISTS skill_optins (
+    id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    skill_name          TEXT NOT NULL,
+    opted_in_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, skill_name)
 );
 
 CREATE TABLE IF NOT EXISTS skill_deployments (
@@ -81,7 +101,97 @@ CREATE TABLE IF NOT EXISTS cc_agent_tokens (
     id                  BIGSERIAL PRIMARY KEY,
     user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     token_hash          TEXT NOT NULL UNIQUE,
+    machine_id          TEXT NOT NULL,
+    machine_name        TEXT,
     issued_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_seen_at        TIMESTAMPTZ,
     revoked_at          TIMESTAMPTZ
 );
+
+-- M6: one-time-code claim flow for browser-OAuth-style "Connect this machine".
+-- Dashboard mints an OTC for a logged-in user; agent on the target host POSTs
+-- the OTC to /api/agent/claim with its machine_id; dashboard exchanges the OTC
+-- for a per-user bearer stored in cc_agent_tokens. OTCs are single-use
+-- (claimed_at set on consumption) and expire after a short TTL (default 10min).
+CREATE TABLE IF NOT EXISTS cc_agent_claim_codes (
+    id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash           TEXT NOT NULL UNIQUE,
+    expires_at          TIMESTAMPTZ NOT NULL,
+    claimed_at          TIMESTAMPTZ,
+    machine_id          TEXT,
+    machine_name        TEXT,
+    issued_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- M6: singleton-row release pointer the cc-agent daemon polls via
+-- GET /api/agent/release. UI mutation is admin-only and audited. release_url_template
+-- lets a customer point at their own mirror without code changes (forward hook for
+-- DESIGN §15.8 Homebrew/apt/yum v1.1 deferral).
+CREATE TABLE IF NOT EXISTS agent_release_config (
+    id                      INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    channel                 TEXT NOT NULL DEFAULT 'stable',
+    current_version         TEXT,
+    min_compatible_version  TEXT,
+    release_url_template    TEXT,
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- M2: local-account bootstrap admin. Used only for the /auth/local fallback;
+-- OIDC is the primary path. password_hash is bcrypt. The linked users.id has
+-- role=admin and account_uuid/enduser_id NULL.
+CREATE TABLE IF NOT EXISTS local_accounts (
+    id                  BIGSERIAL PRIMARY KEY,
+    email               TEXT NOT NULL UNIQUE,
+    email_normalized    TEXT NOT NULL UNIQUE,
+    password_hash       TEXT NOT NULL,
+    user_id             BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- M2: session revocation table. Not consulted on the M2 hot path (stateless
+-- signed cookie) but created so M8 can land revocation without a migration.
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash          TEXT NOT NULL UNIQUE,
+    issued_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at          TIMESTAMPTZ NOT NULL,
+    revoked_at          TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS user_sessions_expires_at_idx ON user_sessions (expires_at);
+
+-- M4: single-row source-of-truth for managed-settings.json generation.
+-- The admin UI mutates this row; download / install-script / cc-agent-write
+-- endpoints all render from it. RAW_API_BODIES is intentionally NOT a column
+-- — that flag is compile-time gated per DESIGN §9 and must never become a
+-- runtime toggle.
+CREATE TABLE IF NOT EXISTS telemetry_settings (
+    id                  INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    log_user_prompts    BOOLEAN NOT NULL DEFAULT FALSE,
+    log_tool_details    BOOLEAN NOT NULL DEFAULT FALSE,
+    log_tool_content    BOOLEAN NOT NULL DEFAULT FALSE,
+    otlp_endpoint       TEXT NOT NULL DEFAULT 'https://collector.example.com',
+    otlp_protocol       TEXT NOT NULL DEFAULT 'http/json' CHECK (otlp_protocol IN ('grpc', 'http/json', 'http/protobuf')),
+    otlp_headers        TEXT NOT NULL DEFAULT '',
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_by_user_id  BIGINT REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- M4: collector-redaction config-builder rules. Enumerated `surface` and
+-- `action` keep user input out of the rendered YAML (renderer maps each
+-- closed-set tuple to a hard-coded processor template). Every mutation
+-- writes an audit_log row; the `redaction.apply` action writes a fingerprint.
+CREATE TABLE IF NOT EXISTS redaction_rules (
+    id                  BIGSERIAL PRIMARY KEY,
+    surface             TEXT NOT NULL CHECK (surface IN ('cowork', 'claude_code', 'both')),
+    action              TEXT NOT NULL CHECK (action IN ('drop', 'hash', 'redact', 'sample')),
+    target_attr         TEXT NOT NULL,
+    pattern             TEXT,
+    active              BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by_user_id  BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS redaction_rules_active_idx ON redaction_rules (active);

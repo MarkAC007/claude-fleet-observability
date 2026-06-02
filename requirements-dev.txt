@@ -1,0 +1,43 @@
+# Dev / test deps. NOT a runtime manifest — runtime deps live in
+# web/requirements.txt and mock-oidc/requirements.txt (consumed by Dockerfiles).
+# Pinned so the test matrix is reproducible.
+
+# Web framework + ASGI test client
+fastapi==0.115.6
+httpx==0.28.1
+starlette==0.41.3
+uvicorn==0.32.1
+python-multipart==0.0.20
+
+# Auth + crypto
+authlib==1.3.2
+itsdangerous==2.2.0
+bcrypt==4.2.1
+pyjwt[crypto]==2.10.1
+cryptography==44.0.0
+
+# DB driver (binary wheel so no libpq build)
+psycopg[binary]==3.2.3
+
+# Mocking HTTP for OIDC discovery + token endpoints
+respx==0.22.0
+
+# Test + lint
+pytest==8.3.4
+pytest-asyncio==0.25.0
+ruff==0.8.4
+
+# Config parsing for compose / collector tests
+pyyaml==6.0.2
+
+# cc-agent build chain (M6) — used by tests/test_cc_agent_build.py + the
+# release workflow's build step. Not a server runtime dep.
+shiv==1.0.8
+
+# Pydantic v2 — agent's body schemas.
+pydantic==2.10.4
+
+# M9 — Playwright drives the e2e suite under tests/e2e/.
+# Chromium browser installed separately via `playwright install chromium`.
+# Kept out of web/requirements.txt — runtime deps frozen at M8 contents.
+playwright==1.49.1

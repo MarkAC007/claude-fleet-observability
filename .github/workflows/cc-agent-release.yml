@@ -1,0 +1,92 @@
+name: cc-agent release
+
+# M6 — cross-platform shiv build + cosign keyless-OIDC sign + GitHub release.
+# Trigger: tag pattern cc-agent-v* keeps cc-agent versioning orthogonal to
+# milestone tags (DESIGN §15.8 GitHub releases only; Homebrew/apt/yum
+# deferred to v1.1).
+
+on:
+  push:
+    tags:
+      - 'cc-agent-v*'
+
+permissions:
+  contents: write    # gh release upload
+  id-token: write    # keyless cosign OIDC
+
+jobs:
+  build-sign-upload:
+    name: build, sign, upload for ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-13, macos-14, windows-latest]
+    env:
+      CERT_IDENTITY_REGEX: '^https://github\.com/MarkAC007/claude-fleet-observability/'
+      CERT_OIDC_ISSUER: 'https://token.actions.githubusercontent.com'
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: install build deps
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install shiv==1.0.8
+
+      - name: install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: derive platform key
+        id: plat
+        shell: bash
+        run: |
+          case "${{ matrix.os }}" in
+            ubuntu-latest)   echo "key=linux_x86_64"  >> "$GITHUB_OUTPUT" ;;
+            macos-13)        echo "key=macos_x86_64"  >> "$GITHUB_OUTPUT" ;;
+            macos-14)        echo "key=macos_arm64"   >> "$GITHUB_OUTPUT" ;;
+            windows-latest)  echo "key=windows_x86_64">> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: shiv build
+        id: build
+        shell: bash
+        run: |
+          PLATFORM="${{ steps.plat.outputs.key }}"
+          export PLATFORM
+          bash bin/cc-agent/build.sh
+          OUT="bin/cc-agent/dist/cc-agent-${PLATFORM}.pyz"
+          echo "out=${OUT}" >> "$GITHUB_OUTPUT"
+          echo "bundle=${OUT}.sig.bundle" >> "$GITHUB_OUTPUT"
+
+      - name: cosign sign-blob
+        shell: bash
+        run: |
+          cosign sign-blob --yes \
+            --bundle "${{ steps.build.outputs.bundle }}" \
+            "${{ steps.build.outputs.out }}"
+
+      - name: cosign verify-blob (self-check)
+        shell: bash
+        run: |
+          cosign verify-blob \
+            --bundle "${{ steps.build.outputs.bundle }}" \
+            --certificate-identity-regexp "${CERT_IDENTITY_REGEX}" \
+            --certificate-oidc-issuer "${CERT_OIDC_ISSUER}" \
+            "${{ steps.build.outputs.out }}"
+
+      - name: gh release upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" \
+            "${{ steps.build.outputs.out }}" \
+            "${{ steps.build.outputs.bundle }}" \
+            --clobber
