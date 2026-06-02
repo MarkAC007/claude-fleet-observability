@@ -72,6 +72,60 @@ def test_local_login_with_valid_creds_sets_session(client_admin_seeded):
     assert "HttpOnly".lower() in sc.lower()
 
 
+def test_local_login_success_writes_audit_row(client_admin_seeded):
+    """Regression for #31: every successful local-form login must write a
+    `login.local_form` row to audit_log so compliance reviewers can see who
+    used the password fallback and when. Failed attempts do NOT audit (the
+    surface is intentionally constant-time-ish; a leaked log of failed
+    attempts is also a username-enumeration surface)."""
+    from cfo_web.audit_log import get_audit_log_store
+
+    tc, users, _ = client_admin_seeded
+    before = get_audit_log_store().count(action="login.local_form")
+
+    r = tc.post(
+        "/auth/local",
+        data={"email": "admin@example.com", "password": "s3cret-1234"},
+        follow_redirects=False,
+    )
+    assert r.status_code in (200, 302), r.text
+
+    after = get_audit_log_store().count(action="login.local_form")
+    assert after == before + 1, (
+        "successful local-form login must append exactly one login.local_form audit row"
+    )
+
+    # Verify the actor on the new row.
+    rows = get_audit_log_store().query(action="login.local_form", limit=10)
+    assert rows, "audit_log must contain at least one login.local_form row"
+    latest = rows[-1] if rows[-1].actor_user_id else rows[0]
+    user_id = list(users._rows.keys())[0]
+    assert latest.actor_user_id == user_id
+
+
+def test_local_login_failure_does_not_audit(client_admin_seeded):
+    """Failed attempts must NOT write to audit_log (username-enumeration
+    surface). Compliance + ops can infer attack patterns from request logs."""
+    from cfo_web.audit_log import get_audit_log_store
+
+    tc, _, _ = client_admin_seeded
+    before = get_audit_log_store().count(action="login.local_form")
+
+    tc.post(
+        "/auth/local",
+        data={"email": "admin@example.com", "password": "WRONG"},
+        follow_redirects=False,
+    )
+    tc.post(
+        "/auth/local",
+        data={"email": "nobody@example.com", "password": "anything"},
+        follow_redirects=False,
+    )
+
+    after = get_audit_log_store().count(action="login.local_form")
+    assert after == before, "failed local-form attempts must NOT touch audit_log"
+
+
 def test_local_login_with_bad_password_returns_401(client_admin_seeded):
     tc, _, _ = client_admin_seeded
     r = tc.post(
