@@ -98,6 +98,53 @@ services:
       - caddy-config:/config
     depends_on:
       - otel-collector
+      - web
+      - mock-oidc
+
+  # M2 — FastAPI backend. Owns OIDC ForwardAuth, /auth/*, session cookie,
+  # user provisioning, and the scope_to_user() query injector.
+  web:
+    build: ./web
+    container_name: cfo-web
+    restart: unless-stopped
+    environment:
+      # OIDC client config — Discovery + JWKS. Production swaps the issuer URL.
+      CFO_OIDC_ISSUER_URL: ${CFO_OIDC_ISSUER_URL:-http://mock-oidc:8080}
+      CFO_OIDC_CLIENT_ID: ${CFO_OIDC_CLIENT_ID:-cfo-web}
+      CFO_OIDC_CLIENT_SECRET: ${CFO_OIDC_CLIENT_SECRET:-cfo-web-secret}
+      CFO_OIDC_REDIRECT_URI: ${CFO_OIDC_REDIRECT_URI:-http://localhost:7780/auth/callback}
+      CFO_OIDC_GROUPS_CLAIM: ${CFO_OIDC_GROUPS_CLAIM:-groups}
+      CFO_OIDC_ROLE_ADMIN_GROUPS: ${CFO_OIDC_ROLE_ADMIN_GROUPS:-admins,fleet-admins}
+      CFO_OIDC_ROLE_MEMBER_GROUPS: ${CFO_OIDC_ROLE_MEMBER_GROUPS:-members}
+      CFO_OIDC_ROLE_VIEWER_GROUPS: ${CFO_OIDC_ROLE_VIEWER_GROUPS:-viewers}
+      # Session signing — change in prod. Cookie TTL 12h, HttpOnly, SameSite=Lax.
+      CFO_SESSION_SECRET: ${CFO_SESSION_SECRET:-dev-secret-change-me}
+      # Optional bootstrap admin (local-account fallback). Empty disables.
+      CFO_BOOTSTRAP_ADMIN_EMAIL: ${CFO_BOOTSTRAP_ADMIN_EMAIL:-}
+      CFO_BOOTSTRAP_ADMIN_PASSWORD: ${CFO_BOOTSTRAP_ADMIN_PASSWORD:-}
+      # Postgres DSN
+      CFO_DB_DSN: ${CFO_DB_DSN:-postgresql://cfo:cfo@postgres:5432/cfo}
+    expose:
+      - "8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-oidc:
+        condition: service_started
+
+  # M2 — in-repo mock OIDC provider for dev / CI. Production replaces by setting
+  # CFO_OIDC_ISSUER_URL to Authentik / Keycloak / Okta / Azure / Google.
+  mock-oidc:
+    build: ./mock-oidc
+    container_name: cfo-mock-oidc
+    restart: unless-stopped
+    environment:
+      MOCK_OIDC_ISSUER: ${MOCK_OIDC_ISSUER:-http://mock-oidc:8080}
+      MOCK_OIDC_CLIENT_ID: ${MOCK_OIDC_CLIENT_ID:-cfo-web}
+      MOCK_OIDC_CLIENT_SECRET: ${MOCK_OIDC_CLIENT_SECRET:-cfo-web-secret}
+      MOCK_OIDC_USERS_JSON: ${MOCK_OIDC_USERS_JSON:-[{"sub":"oauth-user-1","email":"alice@example.com","name":"Alice","groups":["admins"],"account_uuid":"acc_01H2X3Y4Z"}]}
+    expose:
+      - "8080"
 
 volumes:
   prometheus-data:

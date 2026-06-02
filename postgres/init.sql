@@ -85,3 +85,28 @@ CREATE TABLE IF NOT EXISTS cc_agent_tokens (
     last_seen_at        TIMESTAMPTZ,
     revoked_at          TIMESTAMPTZ
 );
+
+-- M2: local-account bootstrap admin. Used only for the /auth/local fallback;
+-- OIDC is the primary path. password_hash is bcrypt. The linked users.id has
+-- role=admin and account_uuid/enduser_id NULL.
+CREATE TABLE IF NOT EXISTS local_accounts (
+    id                  BIGSERIAL PRIMARY KEY,
+    email               TEXT NOT NULL UNIQUE,
+    email_normalized    TEXT NOT NULL UNIQUE,
+    password_hash       TEXT NOT NULL,
+    user_id             BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- M2: session revocation table. Not consulted on the M2 hot path (stateless
+-- signed cookie) but created so M8 can land revocation without a migration.
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash          TEXT NOT NULL UNIQUE,
+    issued_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at          TIMESTAMPTZ NOT NULL,
+    revoked_at          TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS user_sessions_expires_at_idx ON user_sessions (expires_at);

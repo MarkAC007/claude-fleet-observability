@@ -12,6 +12,16 @@ REQUIRED = [
     "postgres/init.sql",
     "Caddyfile",
     "scripts/start-cfo-server.sh",
+    # M2 — OIDC auth + user provisioning
+    "web/Dockerfile",
+    "web/requirements.txt",
+    "web/cfo_web/__init__.py",
+    "web/cfo_web/app.py",
+    "mock-oidc/Dockerfile",
+    "mock-oidc/requirements.txt",
+    "mock-oidc/mock_oidc/__init__.py",
+    "mock-oidc/mock_oidc/app.py",
+    "requirements-dev.txt",
 ]
 
 
