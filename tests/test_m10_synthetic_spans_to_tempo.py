@@ -71,10 +71,16 @@ def _fixture_to_otlp_traces(payload: dict) -> dict:
 
 
 def _post_otlp(url: str, body: dict) -> None:
+    import os as _os
+    token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            # GH #51: OTLP receivers require a bearer token.
+            "Authorization": f"Bearer {token}",
+        },
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=10) as resp:

@@ -89,12 +89,18 @@ def _otlp_logs_payload(user_id: str, event_name: str = "claude_code.user_prompt"
 
 
 def _post_otlp(payload: dict, path: str = "/v1/logs"):
+    import os as _os
+    token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         f"http://localhost:7780{path}",
         data=body,
         method="POST",
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            # GH #51: OTLP receivers require a bearer token.
+            "Authorization": f"Bearer {token}",
+        },
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
