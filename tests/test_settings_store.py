@@ -14,17 +14,40 @@ from cfo_web.settings_store import (
 )
 
 
-def test_telemetry_settings_defaults():
+def test_telemetry_settings_defaults(monkeypatch):
+    # Fresh install with no env-derived base URL: empty endpoint signals
+    # "operator has not configured this yet". The legacy
+    # https://collector.example.com placeholder (GH #34) is no longer
+    # the default — operators were pasting it into managed-settings blobs
+    # by accident.
+    monkeypatch.delenv("CFO_OTLP_ENDPOINT", raising=False)
+    monkeypatch.delenv("CFO_PUBLIC_BASE_URL", raising=False)
     store = InMemoryTelemetrySettingsStore()
     row = store.get()
     # All OTEL_LOG_* flags default OFF (DESIGN §9 "off by default").
     assert row.log_user_prompts is False
     assert row.log_tool_details is False
     assert row.log_tool_content is False
-    # OTLP defaults match the reference shape.
-    assert row.otlp_endpoint == "https://collector.example.com"
+    assert row.otlp_endpoint == ""
     assert row.otlp_protocol == "http/json"
     assert row.otlp_headers == ""
+
+
+def test_telemetry_settings_default_derives_from_public_base_url(monkeypatch):
+    monkeypatch.delenv("CFO_OTLP_ENDPOINT", raising=False)
+    monkeypatch.setenv("CFO_PUBLIC_BASE_URL", "https://cfo.acme.com:7780/")
+    store = InMemoryTelemetrySettingsStore()
+    row = store.get()
+    # Trailing slash stripped so paths concatenate cleanly.
+    assert row.otlp_endpoint == "https://cfo.acme.com:7780"
+
+
+def test_telemetry_settings_default_respects_explicit_override(monkeypatch):
+    monkeypatch.setenv("CFO_OTLP_ENDPOINT", "https://otel.acme.com/v1/")
+    monkeypatch.setenv("CFO_PUBLIC_BASE_URL", "https://different.example/")
+    store = InMemoryTelemetrySettingsStore()
+    row = store.get()
+    assert row.otlp_endpoint == "https://otel.acme.com/v1"
 
 
 def test_telemetry_settings_update_roundtrip():
