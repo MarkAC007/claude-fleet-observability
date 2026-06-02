@@ -34,9 +34,11 @@ def filter_options(
 
     users: list[dict] = []
     teams: set[str] = set()
-    rows = getattr(store, "_rows", None)
-    iterable = rows.values() if rows is not None else []
-    for row in iterable:
+    # Both InMemoryUserStore and PgUserStore expose list_users() — reach via
+    # the protocol method, not the private _rows attribute (the previous
+    # implementation worked only on the in-memory impl, so on the Pg-backed
+    # stack the admin saw a permanently empty filter dropdown — GH #36).
+    for row in store.list_users():
         if row.account_uuid:
             label = row.display_name or row.account_uuid
             users.append({"key": row.account_uuid, "label": label, "kind": "account_uuid"})
