@@ -1,7 +1,15 @@
-"""M8 — Anti: web/requirements.txt is byte-identical to M7.
+"""Runtime requirement-set name-allowlist anti.
 
-Locks the no-new-Python-runtime-dep invariant. Stdlib `csv` handles
-CSV export; psycopg, FastAPI, Pydantic all already pinned at M2/M3.
+Successor to the per-milestone byte-equality antis (M4/M5/M6/M8/M9.1/M10)
+that gated each milestone's "no new top-level runtime dep" outcome. Those
+byte locks blocked every Dependabot version bump from landing once the
+milestones shipped; the value-add — "don't sneak a NEW package name into
+runtime without review" — survives here as a package-name allowlist that
+ignores pinned versions.
+
+If a Dependabot bump touches versions only, this anti passes. If a PR adds
+a brand-new package name, this anti trips and the operator either widens
+the allowlist (with a note) or rejects the dep.
 """
 
 from __future__ import annotations
@@ -9,25 +17,59 @@ from __future__ import annotations
 from pathlib import Path
 
 
-M7_REQUIREMENTS = (
-    "fastapi==0.115.6\n"
-    "uvicorn==0.32.1\n"
-    "python-multipart==0.0.20\n"
-    "starlette==0.41.3\n"
-    "httpx==0.28.1\n"
-    "authlib==1.3.2\n"
-    "itsdangerous==2.2.0\n"
-    "bcrypt==4.2.1\n"
-    "pyjwt[crypto]==2.10.1\n"
-    "cryptography==44.0.0\n"
-    "psycopg[binary]==3.2.3\n"
-    "pyyaml==6.0.2\n"
-)
+RUNTIME_REQS = Path(__file__).resolve().parent.parent / "web" / "requirements.txt"
 
 
-def test_web_requirements_byte_identical_to_m7():
-    path = Path(__file__).resolve().parent.parent / "web" / "requirements.txt"
-    assert path.read_text() == M7_REQUIREMENTS, (
-        "web/requirements.txt drifted from the M7 baseline — M8 must not "
-        "add a new top-level Python runtime dep."
+# Top-level runtime packages permitted in web/requirements.txt.
+# Sourced from M4 + M9.1 (psycopg added in M2/M8 path). Update when a new
+# runtime dep is legitimately added — keep this set tight.
+ALLOWED_RUNTIME_PACKAGES = {
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "starlette",
+    "httpx",
+    "authlib",
+    "itsdangerous",
+    "bcrypt",
+    "pyjwt",
+    "cryptography",
+    "psycopg",
+    "pyyaml",
+}
+
+
+def _parse(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        name, sep, version = line.partition("==")
+        if not sep:
+            continue
+        out[name.split("[", 1)[0].lower()] = version
+    return out
+
+
+def test_runtime_dep_package_names_in_allowlist():
+    pins = _parse(RUNTIME_REQS.read_text())
+    actual = set(pins.keys())
+    extra = actual - ALLOWED_RUNTIME_PACKAGES
+    assert not extra, (
+        f"web/requirements.txt added new top-level runtime package(s): {extra}. "
+        f"If this is deliberate, add the names to ALLOWED_RUNTIME_PACKAGES with a "
+        f"note about why the dep is needed at runtime (not requirements-dev)."
+    )
+
+
+def test_no_runtime_dep_missing_from_allowlist():
+    """Catches the reverse drift: a package disappearing from
+    requirements.txt without the allowlist being updated."""
+    pins = _parse(RUNTIME_REQS.read_text())
+    actual = set(pins.keys())
+    missing = ALLOWED_RUNTIME_PACKAGES - actual
+    assert not missing, (
+        f"web/requirements.txt lost expected runtime package(s): {missing}. "
+        f"If this is deliberate, prune ALLOWED_RUNTIME_PACKAGES."
     )

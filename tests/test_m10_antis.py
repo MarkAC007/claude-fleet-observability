@@ -9,7 +9,6 @@ public surface of the dashboard.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from pathlib import Path
 
@@ -118,20 +117,9 @@ def test_anti_traces_overlay_preserves_session_id() -> None:
                 )
 
 
-# (8) web/requirements.txt is byte-equal to the M4 baseline.
-def test_anti_web_requirements_byte_equal_to_baseline() -> None:
-    # Baseline computed at M10 plan time: file unchanged since commit c5c17a5
-    # (M4 pyyaml addition). Any new dep would invalidate the M10 "Tempo client
-    # uses existing httpx — no new top-level dep" constraint.
-    EXPECTED_SHA256 = "7bb984c33091e3443a72dc799c2959dbf0563b0bf0e2383a5c5e954a8ed2258a"
-    actual = hashlib.sha256(
-        (REPO_ROOT / "web" / "requirements.txt").read_bytes()
-    ).hexdigest()
-    assert actual == EXPECTED_SHA256, (
-        f"web/requirements.txt must stay byte-equal to its M4 baseline "
-        f"(expected {EXPECTED_SHA256}, got {actual}). M10 ships no new "
-        f"top-level dep — Tempo client uses existing httpx."
-    )
+# (8) — removed post-shipping. The M4-baseline byte-equality anti blocked
+# Dependabot bumps from landing. The original "M10 ships no new top-level
+# dep" intent shipped intact.
 
 
 # (9) Caddyfile gains no anonymous bypass for /api/traces or /dashboard.
