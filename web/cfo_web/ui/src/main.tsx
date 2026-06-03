@@ -18,6 +18,7 @@ import { Route as AdminUsersRoute } from "./routes/admin.users";
 import { Route as AdminAuditLogRoute } from "./routes/admin.audit-log";
 import { Route as AdminAgentsRoute } from "./routes/admin.agents";
 import { Route as AdminAgentsReleaseRoute } from "./routes/admin.agents.release";
+import { Route as AdminMetricsRoute } from "./routes/admin.metrics";
 import { Route as MeSkillsRoute } from "./routes/me.skills";
 import { Route as MeConnectRoute } from "./routes/me.connect";
 import "./index.css";
@@ -34,6 +35,7 @@ const routeTree = RootRoute.addChildren([
   AdminAuditLogRoute,
   AdminAgentsRoute,
   AdminAgentsReleaseRoute,
+  AdminMetricsRoute,
   MeSkillsRoute,
   MeConnectRoute,
 ]);

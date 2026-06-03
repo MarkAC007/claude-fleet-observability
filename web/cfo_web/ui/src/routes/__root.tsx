@@ -67,6 +67,10 @@ function FilterBar({
         value={spec.team || ""}
         onChange={(e) => onChange({ ...spec, team: e.target.value })}
       />
+      <HostFilter
+        value={spec.host || ""}
+        onChange={(host) => onChange({ ...spec, host })}
+      />
       <select
         className="bg-zinc-900 rounded px-3 py-1 text-sm"
         value={spec.range || "30d"}
@@ -78,6 +82,40 @@ function FilterBar({
         <option value="90d">90d</option>
       </select>
     </div>
+  );
+}
+
+function HostFilter({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (host: string) => void;
+}) {
+  const q = useQuery({
+    queryKey: ["filters/hosts"],
+    queryFn: async () => {
+      const r = await fetch("/api/filters/hosts", { credentials: "same-origin" });
+      if (!r.ok) throw new Error(`/api/filters/hosts → ${r.status}`);
+      return (await r.json()) as { hosts: string[] };
+    },
+    staleTime: 60_000,
+  });
+  const hosts = q.data?.hosts ?? [];
+  return (
+    <select
+      className="bg-zinc-900 rounded px-3 py-1 text-sm font-mono"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label="Filter by host"
+    >
+      <option value="">all hosts</option>
+      {hosts.map((h) => (
+        <option key={h} value={h}>
+          {h}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -108,6 +146,9 @@ function AdminNav({ role }: { role: Role }) {
       </Link>
       <Link to="/admin/audit-log" className="hover:text-zinc-200">
         Audit log
+      </Link>
+      <Link to="/admin/metrics" className="hover:text-zinc-200">
+        Metrics
       </Link>
     </nav>
   );

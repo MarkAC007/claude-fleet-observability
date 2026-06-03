@@ -62,6 +62,7 @@ from cfo_web.skills_store import (
     set_optins_store,
     set_skills_store,
 )
+from cfo_web.metrics_explorer import router as metrics_explorer_router
 from cfo_web.panels.cost import cost as cost_panel
 from cfo_web.panels.errors import errors as errors_panel
 from cfo_web.panels.filter_options import filter_options
@@ -172,6 +173,7 @@ app.include_router(agent_router)
 app.include_router(audit_log_router)
 app.include_router(users_router)
 app.include_router(traces_router)
+app.include_router(metrics_explorer_router)
 
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
 

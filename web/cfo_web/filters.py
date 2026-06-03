@@ -30,6 +30,11 @@ class FilterSpec:
     team: str | None = None
     app_entrypoint: str | None = None
     source: str | None = None
+    # Host filter scopes panels to a single emitting host so an operator
+    # can isolate one machine's telemetry. Maps to the OTLP
+    # `host.name` resource attribute (ClickHouse) and the `host_name`
+    # Prometheus label (collector promotes resource attrs to labels).
+    host_name: str | None = None
     range_start: datetime | None = None
     range_end: datetime | None = None
     range_step: int | None = None
@@ -99,6 +104,8 @@ def parse_query(
         spec.team = team
     if (ae := params.get("app_entrypoint")) is not None and ae != "":
         spec.app_entrypoint = ae
+    if (host := params.get("host")) is not None and host != "":
+        spec.host_name = host
     if (src := params.get("source")) is not None and src != "":
         spec.source = src
 
