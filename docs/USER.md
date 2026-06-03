@@ -41,14 +41,46 @@ You will land on the dashboard:
 
 # What you see
 
-Four KPI tiles up top — sessions, tokens, tool calls, errors — give the
-30-day snapshot at a glance. Below them, the panels break the same
-numbers into a productivity chart, a token-usage time series, tool
-latency, edit acceptance rate, hook activity, and a sessions table.
+Five KPI tiles up top — sessions, tokens, cost, tool calls, errors —
+give the 30-day snapshot at a glance. Below them, the panels break the
+same numbers into a token-usage time series (stacked by input / output
+/ cacheRead / cacheCreation), a cost panel with per-user breakdown,
+sortable tool latency, edit acceptance rate, an error drill-down
+(timestamp / model / error type / message), and hook activity. The
+sessions list is collapsed at the bottom — click to expand.
+
+# Full-coverage telemetry checklist
+
+Verify your Claude Code / Claude Desktop sender has all four
+OTEL_LOGS / OTEL_METRICS exporters wired so every panel sees data:
+
+```
+CLAUDE_CODE_ENABLE_TELEMETRY=1
+OTEL_METRICS_EXPORTER=otlp
+OTEL_LOGS_EXPORTER=otlp            # <-- often missing; without it the
+                                   #     event panels (sessions, tool
+                                   #     latency, errors) stay empty.
+OTEL_EXPORTER_OTLP_ENDPOINT=https://<your-dashboard>
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <CFO_AGENT_TOKEN>
+```
+
+If only `OTEL_METRICS_EXPORTER` is set, you'll see KPI tile numbers
+move but the Sessions / Tool Latency / Errors panels will stay empty
+because those query the OTLP-logs path.
+
+The admin "Metrics" route at `/admin/metrics` lets you verify a custom
+or one-shot probe arrived end-to-end — type its metric name, see the
+labels and current value. One-shot probes are flagged as stale once
+Prometheus's 5-minute staleness window elapses; the value still shows.
 
 Each panel respects the filter bar:
 
 * **range** — today, 7 days, 30 days, 90 days.
+* **host** (admin only) — limits to a single emitting host. The dropdown
+  is populated from the OTLP `host.name` resource attribute every client
+  ships, so you can isolate one developer machine's telemetry without
+  guessing label values.
 * **team** (admin only) — limits to a single team. The `team` value comes
   from your `managed-settings.json` (Claude Code) or your `users.team`
   column (Cowork).

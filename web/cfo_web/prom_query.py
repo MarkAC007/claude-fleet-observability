@@ -72,6 +72,8 @@ def build(
         labels.append(f'team="{_quote(spec.team)}"')
     if spec.app_entrypoint is not None:
         labels.append(f'app_entrypoint="{_quote(spec.app_entrypoint)}"')
+    if spec.host_name is not None:
+        labels.append(f'host_name="{_quote(spec.host_name)}"')
 
     if labels:
         selector = "{" + ", ".join(labels) + "}"

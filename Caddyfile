@@ -88,6 +88,14 @@
     }
 
     handle {
+        # Defensive: strip any client-supplied X-Auth-* before the
+        # forward_auth round-trip so a malicious request can't pre-set
+        # the role / user_id headers the upstream trusts. forward_auth's
+        # copy_headers re-populates them with values from /auth/forward.
+        request_header -X-Auth-User-Id
+        request_header -X-Auth-Role
+        request_header -X-Auth-Account-Uuid
+        request_header -X-Auth-Enduser-Id
         forward_auth web:8000 {
             uri /auth/forward
             copy_headers X-Auth-User-Id X-Auth-Role X-Auth-Account-Uuid X-Auth-Enduser-Id

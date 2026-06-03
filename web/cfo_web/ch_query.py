@@ -111,6 +111,11 @@ def build(
                 "OR resources['workspace.host_paths'] IS NULL)"
             )
 
+    # 7. host_name — OTLP `host.name` resource attribute.
+    if spec.host_name is not None:
+        clauses.append("resources['host.name'] = %(host_name)s")
+        params["host_name"] = spec.host_name
+
     if not clauses:
         return base_sql, params
     return f"{base_sql} WHERE " + " AND ".join(clauses), params

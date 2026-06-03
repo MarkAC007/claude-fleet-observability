@@ -57,6 +57,26 @@ class InMemoryPromClient:
                     return list(rows)
         return list(self.seed)
 
+    def instant(self, promql: str) -> list[dict]:
+        for pred, rows in self.responses:
+            if callable(pred):
+                if pred(promql):
+                    return list(rows)
+            elif isinstance(pred, str):
+                if pred in promql:
+                    return list(rows)
+        return list(self.seed)
+
+    def label_values(self, label: str) -> list[str]:
+        for pred, rows in self.responses:
+            if callable(pred):
+                if pred(f"label:{label}"):
+                    return [str(r) for r in rows]
+            elif isinstance(pred, str):
+                if pred == f"label:{label}":
+                    return [str(r) for r in rows]
+        return []
+
 
 class HttpPromClient:
     def __init__(self, *, base_url: str | None = None) -> None:
@@ -87,3 +107,30 @@ class HttpPromClient:
             if payload.get("status") != "success":
                 return []
             return list(payload["data"].get("result", []))
+
+    def instant(self, promql: str) -> list[dict]:
+        """Single-point evaluation — wraps Prometheus /api/v1/query.
+        Returns each series as {metric: {labels}, value: [ts, str_value]}.
+        Used by the admin metrics explorer; not on the panel hot path."""
+        import httpx
+
+        with httpx.Client(timeout=10.0) as client:
+            r = client.get(f"{self.base_url}/api/v1/query", params={"query": promql})
+            r.raise_for_status()
+            payload = r.json()
+            if payload.get("status") != "success":
+                return []
+            return list(payload["data"].get("result", []))
+
+    def label_values(self, label: str) -> list[str]:
+        """List all observed values for a Prometheus label. Used by the
+        host-filter dropdown (label='host_name')."""
+        import httpx
+
+        with httpx.Client(timeout=10.0) as client:
+            r = client.get(f"{self.base_url}/api/v1/label/{label}/values")
+            r.raise_for_status()
+            payload = r.json()
+            if payload.get("status") != "success":
+                return []
+            return list(payload.get("data") or [])

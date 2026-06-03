@@ -75,7 +75,9 @@ def test_forward_auth_block_targets_web_auth_forward():
 
 def test_forward_auth_copies_auth_headers():
     """X-Auth-* headers Caddy lifts from /auth/forward into the upstream."""
-    text = _text()
+    # Strip comments so a `copy_headers` mention inside a comment block
+    # doesn't shadow the live directive.
+    text = "\n".join(ln.split("#", 1)[0] for ln in _text().splitlines())
     m = re.search(r"copy_headers\s+([^\n}]+)", text)
     assert m, "forward_auth must `copy_headers …`"
     listed = m.group(1)
