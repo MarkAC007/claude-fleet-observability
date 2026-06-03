@@ -93,9 +93,12 @@ def metrics_lookup(
 
 @router.get("/filters/hosts")
 def filters_hosts(request: Request) -> dict[str, list[str]]:
-    """List of distinct host_name values currently observed. Available to
-    any authenticated user — the host name is operationally useful and
-    not a sensitive identifier."""
+    """List of distinct host_name values currently observed. Admin only —
+    fleet hostnames frequently embed user names and internal topology
+    (e.g. `alice-macbook`, `bastion-east-1`); we don't expose them to
+    members/viewers (codex review, 2026-06-03)."""
+    if not _is_admin(request):
+        raise HTTPException(status_code=403, detail="admin only")
     from cfo_web.wiring import panel_dependencies
 
     prom = panel_dependencies()["prom"]

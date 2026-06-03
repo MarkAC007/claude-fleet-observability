@@ -155,12 +155,24 @@ def test_metrics_lookup_falls_back_to_last_over_time_for_stale_probes(client):
     assert "stale_metric" in fake.instant_calls
 
 
-def test_filters_hosts_returns_sorted_list(client):
+def test_filters_hosts_returns_sorted_list_for_admin(client):
     fake = _FakeProm()
     with _patched(fake):
         r = client.get(
             "/api/filters/hosts",
-            headers={"X-Auth-Role": "member"},
+            headers={"X-Auth-Role": "admin"},
         )
     assert r.status_code == 200
     assert r.json() == {"hosts": ["mark-macbook-pro", "mark-workstation"]}
+
+
+def test_filters_hosts_rejects_non_admin(client):
+    """Codex review: hostnames often embed user/topology info. Admin-only."""
+    fake = _FakeProm()
+    with _patched(fake):
+        for role in ("member", "viewer", ""):
+            r = client.get(
+                "/api/filters/hosts",
+                headers={"X-Auth-Role": role},
+            )
+            assert r.status_code == 403, f"role={role!r} should be 403, got {r.status_code}"
