@@ -52,20 +52,42 @@ def sessions(
 
         sql_spec = replace(spec, team=None)
 
+    # GH #28: don't filter to user_prompt before aggregating — that made
+    # `events` undercount as "user-prompt count" instead of the total
+    # telemetry rows the column name implies. Group across all events for
+    # the session, surface both the total (`events`) and the prompt count
+    # (`prompts`) so the panel can show either signal without ambiguity.
+    #
+    # Group at session_id granularity ONLY. Codex review caught that
+    # bundling user_id/account_uuid/enduser_id into GROUP BY split a single
+    # session into multiple rows whenever the identity attributes weren't
+    # stable across all the session's events (e.g. Claude Code starts
+    # anonymous, signs in mid-session, emits later events with account_uuid
+    # set). Use `any()` / `anyIf(... != '')` to pick a single representative
+    # identity value per session — sessions with partial identity now
+    # render as one row with accurate `events` totals.
     base = (
-        "SELECT session_id, user_id, account_uuid, enduser_id, "
+        "SELECT session_id, "
+        "any(user_id) AS user_id, "
+        "anyIf(account_uuid, account_uuid != '') AS account_uuid, "
+        "anyIf(enduser_id, enduser_id != '') AS enduser_id, "
         "min(Timestamp) AS started, max(Timestamp) AS ended, "
-        "count() AS events "
+        "count() AS events, "
+        "countIf(event_name = 'claude_code.user_prompt') AS prompts "
         "FROM cfo.claude_events"
     )
     sql, sql_params = ch_build(
         sql_spec,
         base,
-        event_names=["user_prompt"],
+        event_names=[],
     )
     sql = (
         sql
-        + " GROUP BY session_id, user_id, account_uuid, enduser_id"
+        + " GROUP BY session_id"
+        # HAVING preserves the previous "session has at least one prompt"
+        # contract — a session is something a human started, not a CI bot
+        # spraying api_request events. Drop the HAVING to broaden later.
+        + " HAVING prompts > 0"
         + " ORDER BY started DESC"
     )
     rows = ch.execute(sql, sql_params)

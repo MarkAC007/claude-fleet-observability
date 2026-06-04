@@ -16,19 +16,22 @@ import respx
 from fastapi.testclient import TestClient
 
 
-@pytest.fixture
-def app_module(monkeypatch):
-    """Reload cfo_web.app fresh per test so the @router-decorator surface
-    re-evaluates against the per-test env. Required because app.py registers
-    routes at import time."""
-    # Required env for module import (OIDC config + session secret + DB DSN
-    # absent so InMemory stores stay).
+def _reload_app(monkeypatch, *, traces_enabled: bool):
+    """Reload cfo_web.app fresh so the @router-decorator surface re-evaluates
+    against the per-test env. Required because app.py registers routes at
+    import time. PR for GH #29 made the traces routes conditional on
+    `CFO_TRACES_ENABLED`, so the flag MUST be set/unset before the reload —
+    flipping it post-reload no longer takes effect."""
     monkeypatch.setenv("CFO_SESSION_SECRET", "test-secret")
     monkeypatch.delenv("CFO_DB_DSN", raising=False)
     monkeypatch.setenv("CFO_OIDC_ISSUER_URL", "http://issuer.test")
     monkeypatch.setenv("CFO_OIDC_CLIENT_ID", "test")
     monkeypatch.setenv("CFO_OIDC_CLIENT_SECRET", "test")
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://test/cb")
+    if traces_enabled:
+        monkeypatch.setenv("CFO_TRACES_ENABLED", "true")
+    else:
+        monkeypatch.delenv("CFO_TRACES_ENABLED", raising=False)
     import cfo_web.traces_api
     reload(cfo_web.traces_api)
     import cfo_web.app as appmod
@@ -36,8 +39,16 @@ def app_module(monkeypatch):
     return appmod
 
 
-def test_api_traces_slow_routed_via_full_app(app_module, monkeypatch) -> None:
-    monkeypatch.setenv("CFO_TRACES_ENABLED", "true")
+@pytest.fixture
+def app_module(monkeypatch):
+    """Default app module fixture — traces DISABLED. Tests that need the
+    routes registered should use `_reload_app(monkeypatch, traces_enabled=True)`
+    directly instead of this fixture."""
+    return _reload_app(monkeypatch, traces_enabled=False)
+
+
+def test_api_traces_slow_routed_via_full_app(monkeypatch) -> None:
+    app_module = _reload_app(monkeypatch, traces_enabled=True)
     monkeypatch.setenv("CFO_TEMPO_URL", "http://tempo.test:3200")
     with respx.mock:
         respx.get("http://tempo.test:3200/api/search").mock(
@@ -74,8 +85,31 @@ def test_dashboard_whats_slow_404_when_disabled(app_module, monkeypatch) -> None
     assert r.status_code == 404, r.text
 
 
-def test_dashboard_whats_slow_renders_table_when_enabled(app_module, monkeypatch) -> None:
-    monkeypatch.setenv("CFO_TRACES_ENABLED", "true")
+def test_openapi_omits_traces_paths_when_disabled(monkeypatch) -> None:
+    """GH #29: /openapi.json must NOT advertise /api/traces/slow or
+    /dashboard/whats-slow when CFO_TRACES_ENABLED is unset. Earlier these
+    appeared in the schema even though every direct call 404'd, which
+    confused API consumers who saw a documented endpoint that never
+    worked."""
+    app_module = _reload_app(monkeypatch, traces_enabled=False)
+    client = TestClient(app_module.app)
+    paths = client.get("/openapi.json").json()["paths"]
+    assert "/api/traces/slow" not in paths
+    assert "/dashboard/whats-slow" not in paths
+
+
+def test_openapi_includes_traces_paths_when_enabled(monkeypatch) -> None:
+    """Symmetric: when traces are enabled, the routes DO appear in the
+    schema so the docs match the live API."""
+    app_module = _reload_app(monkeypatch, traces_enabled=True)
+    client = TestClient(app_module.app)
+    paths = client.get("/openapi.json").json()["paths"]
+    assert "/api/traces/slow" in paths
+    assert "/dashboard/whats-slow" in paths
+
+
+def test_dashboard_whats_slow_renders_table_when_enabled(monkeypatch) -> None:
+    app_module = _reload_app(monkeypatch, traces_enabled=True)
     monkeypatch.setenv("CFO_TEMPO_URL", "http://tempo.test:3200")
     with respx.mock:
         respx.get("http://tempo.test:3200/api/search").mock(
@@ -112,11 +146,11 @@ def test_dashboard_whats_slow_renders_table_when_enabled(app_module, monkeypatch
     )
 
 
-def test_dashboard_whats_slow_html_escapes_tempo_strings(app_module, monkeypatch) -> None:
+def test_dashboard_whats_slow_html_escapes_tempo_strings(monkeypatch) -> None:
     """Tempo string fields flow into HTML — must be escaped. Use a span name
     with HTML-sensitive characters and assert the literal `<script>` does
     not appear in the response body."""
-    monkeypatch.setenv("CFO_TRACES_ENABLED", "true")
+    app_module = _reload_app(monkeypatch, traces_enabled=True)
     monkeypatch.setenv("CFO_TEMPO_URL", "http://tempo.test:3200")
     with respx.mock:
         respx.get("http://tempo.test:3200/api/search").mock(
