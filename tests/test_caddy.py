@@ -73,6 +73,34 @@ def test_forward_auth_block_targets_web_auth_forward():
     )
 
 
+def test_request_header_strip_runs_before_forward_auth():
+    """Regression: inside `handle {}`, Caddy's default directive order
+    puts `request_header` AFTER `forward_auth`, which means a strip on
+    X-Auth-* would delete the headers forward_auth had just set —
+    silently breaking auth. The defensive strip MUST live inside a
+    `route {}` block so directives execute in source order, AND the
+    strip MUST appear before the forward_auth in source."""
+    # Strip comments before matching so a `forward_auth` mention inside
+    # a docstring doesn't shadow the live directive.
+    text = "\n".join(ln.split("#", 1)[0] for ln in _text().splitlines())
+    block = re.search(
+        r"route\s*\{(.*?forward_auth.*?)\}", text, re.DOTALL
+    )
+    assert block, (
+        "Catch-all handler must wrap its directives in `route {}` "
+        "so source order overrides Caddy's default directive order; "
+        "see GH #76 follow-up"
+    )
+    body = block.group(1)
+    strip_pos = body.find("request_header -X-Auth-Role")
+    forward_pos = body.find("forward_auth")
+    assert strip_pos != -1, "must strip X-Auth-Role before forward_auth"
+    assert strip_pos < forward_pos, (
+        "X-Auth-Role strip must appear BEFORE forward_auth in source "
+        "(else it deletes the header forward_auth sets)"
+    )
+
+
 def test_forward_auth_copies_auth_headers():
     """X-Auth-* headers Caddy lifts from /auth/forward into the upstream."""
     # Strip comments so a `copy_headers` mention inside a comment block
