@@ -393,6 +393,7 @@ def test_rebind_uses_single_atomic_call(monkeypatch):
         def wrapped(*args, **kwargs):
             calls[name] += 1
             return original(*args, **kwargs)
+
         return wrapped
 
     monkeypatch.setattr(
@@ -400,9 +401,7 @@ def test_rebind_uses_single_atomic_call(monkeypatch):
         "update_oidc_subject",
         _track("update_oidc_subject", store.update_oidc_subject),
     )
-    monkeypatch.setattr(
-        store, "update_role", _track("update_role", store.update_role)
-    )
+    monkeypatch.setattr(store, "update_role", _track("update_role", store.update_role))
     monkeypatch.setattr(
         store,
         "update_last_seen",
@@ -446,17 +445,31 @@ def test_pg_rebind_uses_single_commit():
     commits = 0
 
     class FakeCursor:
-        def __enter__(self): return self
-        def __exit__(self, *a): pass
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
         def execute(self, sql, params=None):
             executed.append((sql, params))
-        def fetchone(self): return None
-        def fetchall(self): return []
+
+        def fetchone(self):
+            return None
+
+        def fetchall(self):
+            return []
 
     class FakeConn:
-        def __enter__(self): return self
-        def __exit__(self, *a): pass
-        def cursor(self): return FakeCursor()
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def cursor(self):
+            return FakeCursor()
+
         def commit(self):
             nonlocal commits
             commits += 1
@@ -466,14 +479,14 @@ def test_pg_rebind_uses_single_commit():
 
     store = PgUserStore(_factory)
     store.rebind_oidc_subject(
-        user_id=7, oidc_subject="sub-new", role="admin",
+        user_id=7,
+        oidc_subject="sub-new",
+        role="admin",
     )
     assert len(executed) == 1, (
         f"rebind must run one statement; got {len(executed)}: {executed}"
     )
-    assert commits == 1, (
-        f"rebind must commit once; got {commits}"
-    )
+    assert commits == 1, f"rebind must commit once; got {commits}"
     sql, params = executed[0]
     assert "UPDATE users" in sql
     assert "oidc_subject" in sql and "role" in sql and "last_seen_at" in sql

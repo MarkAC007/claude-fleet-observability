@@ -73,7 +73,11 @@ class UserStore(Protocol):
     # "callers no longer issue three separate commits", not transactional
     # semantics in the fake.
     def rebind_oidc_subject(
-        self, *, user_id: int, oidc_subject: str, role: str,
+        self,
+        *,
+        user_id: int,
+        oidc_subject: str,
+        role: str,
     ) -> None: ...
 
 
@@ -112,7 +116,11 @@ class InMemoryUserStore:
             row.oidc_subject = oidc_subject
 
     def rebind_oidc_subject(
-        self, *, user_id: int, oidc_subject: str, role: str,
+        self,
+        *,
+        user_id: int,
+        oidc_subject: str,
+        role: str,
     ) -> None:
         # The fake doesn't actually need transaction semantics; the value
         # is in callers using the single method instead of three separate
@@ -251,7 +259,9 @@ def upsert_from_claims(
         # the row in a mixed state (A's subject + B's role + A's
         # last_seen). The atomic method closes that window.
         store.rebind_oidc_subject(
-            user_id=rebind_candidate.id, oidc_subject=sub, role=role,
+            user_id=rebind_candidate.id,
+            oidc_subject=sub,
+            role=role,
         )
         _audit_oidc_rebind(
             user_id=rebind_candidate.id,
@@ -507,7 +517,11 @@ class PgUserStore:
             conn.commit()
 
     def rebind_oidc_subject(
-        self, *, user_id: int, oidc_subject: str, role: str,
+        self,
+        *,
+        user_id: int,
+        oidc_subject: str,
+        role: str,
     ) -> None:
         # GH #52: one connection, one commit. The old upsert_from_claims
         # flow split this into three separate connection/commit pairs
