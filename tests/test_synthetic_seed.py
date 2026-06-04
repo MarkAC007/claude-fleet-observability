@@ -45,17 +45,17 @@ def test_cowork_surface_has_no_team_resource_attr():
     assert cw
     for e in cw:
         # Either missing OR explicitly empty.
-        assert not (e.get("resources") or {}).get(
-            "team"
-        ), "Cowork events must NOT carry team in resource-attrs"
+        assert not (e.get("resources") or {}).get("team"), (
+            "Cowork events must NOT carry team in resource-attrs"
+        )
 
 
 def test_event_names_use_prefixed_form():
     events = generate_events(seed=42, count=30)
     for e in events:
-        assert e["event_name"].startswith(
-            "claude_code."
-        ), f"non-prefixed event_name: {e['event_name']}"
+        assert e["event_name"].startswith("claude_code."), (
+            f"non-prefixed event_name: {e['event_name']}"
+        )
 
 
 def test_generate_metrics_covers_anthropic_metrics():

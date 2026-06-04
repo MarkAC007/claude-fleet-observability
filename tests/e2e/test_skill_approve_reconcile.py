@@ -102,9 +102,9 @@ def test_submit_approve_then_reconcile(admin_session, live_url: str, tmp_path) -
         text=True,
         timeout=20,
     )
-    assert (
-        result.returncode == 0
-    ), f"reconcile-skills.py failed; stdout={result.stdout!r} stderr={result.stderr!r}"
+    assert result.returncode == 0, (
+        f"reconcile-skills.py failed; stdout={result.stdout!r} stderr={result.stderr!r}"
+    )
     # Manifest fetch + ownership state file landed.
     state_file = skills_dir / ".cfo-reconcile.json"
     assert state_file.exists(), f"reconciler ran but did not write {state_file}"

@@ -50,12 +50,12 @@ def test_trigger_pattern_is_cc_agent_versioned():
 def test_id_token_write_permission():
     data = _load()
     perms = data.get("permissions") or {}
-    assert (
-        perms.get("id-token") == "write"
-    ), "release workflow needs id-token: write for keyless cosign OIDC"
-    assert (
-        perms.get("contents") == "write"
-    ), "release workflow needs contents: write for gh release upload"
+    assert perms.get("id-token") == "write", (
+        "release workflow needs id-token: write for keyless cosign OIDC"
+    )
+    assert perms.get("contents") == "write", (
+        "release workflow needs contents: write for gh release upload"
+    )
 
 
 def test_matrix_covers_four_platforms():

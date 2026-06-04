@@ -41,9 +41,9 @@ def test_issue_claim_code_returns_plaintext_and_stores_hash():
     assert isinstance(code, str)
     # 8 chars from the safe base32 alphabet (no padding, no lowercase, ≥40 bits).
     assert len(code) == 8
-    assert re.fullmatch(
-        rf"[{OTC_CHARSET}]+", code
-    ), f"OTC must be drawn from {OTC_CHARSET}, got {code!r}"
+    assert re.fullmatch(rf"[{OTC_CHARSET}]+", code), (
+        f"OTC must be drawn from {OTC_CHARSET}, got {code!r}"
+    )
     rows = store._claim_rows  # internal — assert plaintext is not stored
     assert len(rows) == 1
     row = next(iter(rows.values()))
@@ -175,6 +175,6 @@ def test_otc_charset_is_unambiguous_base32():
     assert len(OTC_CHARSET) >= 31
     assert len(OTC_CHARSET) ** OTC_LEN >= 2**39
     for forbidden in ("0", "O", "1", "I", "l"):
-        assert (
-            forbidden not in OTC_CHARSET
-        ), f"OTC charset must not contain ambiguous symbol {forbidden!r}"
+        assert forbidden not in OTC_CHARSET, (
+            f"OTC charset must not contain ambiguous symbol {forbidden!r}"
+        )

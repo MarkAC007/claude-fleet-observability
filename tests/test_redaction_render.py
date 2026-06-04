@@ -129,9 +129,9 @@ def test_processor_types_are_allowlisted():
     doc = yaml.safe_load(render(rules))
     for name in doc["processors"]:
         proc_type = name.split("/", 1)[0]
-        assert (
-            proc_type in PROCESSOR_TYPE_ALLOWLIST
-        ), f"processor type {proc_type!r} not in allowlist {PROCESSOR_TYPE_ALLOWLIST}"
+        assert proc_type in PROCESSOR_TYPE_ALLOWLIST, (
+            f"processor type {proc_type!r} not in allowlist {PROCESSOR_TYPE_ALLOWLIST}"
+        )
 
 
 def test_inactive_rules_excluded():

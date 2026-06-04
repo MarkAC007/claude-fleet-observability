@@ -26,9 +26,9 @@ def _load():
 
 def test_services_match_expected_set():
     services = _load().get("services", {})
-    assert (
-        set(services.keys()) == EXPECTED_SERVICES
-    ), f"unexpected services: {set(services.keys()) ^ EXPECTED_SERVICES}"
+    assert set(services.keys()) == EXPECTED_SERVICES, (
+        f"unexpected services: {set(services.keys()) ^ EXPECTED_SERVICES}"
+    )
 
 
 def test_no_out_of_scope_services():
@@ -82,9 +82,9 @@ def test_web_service_builds_from_local_dockerfile_and_exposes_8000():
     expose = [str(p) for p in web.get("expose", [])]
     assert "8000" in expose, f"web must expose 8000 (not publish); expose={expose}"
     # Host-port publish for web is forbidden — Caddy is the only public surface.
-    assert not web.get(
-        "ports"
-    ), f"web must NOT publish host ports; ports={web.get('ports')}"
+    assert not web.get("ports"), (
+        f"web must NOT publish host ports; ports={web.get('ports')}"
+    )
 
 
 def test_mock_oidc_service_builds_from_local_dockerfile():
@@ -92,14 +92,14 @@ def test_mock_oidc_service_builds_from_local_dockerfile():
     build = moidc.get("build")
     assert build, "mock-oidc must build: ./mock-oidc"
     build_ctx = build if isinstance(build, str) else build.get("context", "")
-    assert (
-        "./mock-oidc" in build_ctx or build_ctx == "./mock-oidc"
-    ), f"mock-oidc build context: {build_ctx}"
+    assert "./mock-oidc" in build_ctx or build_ctx == "./mock-oidc", (
+        f"mock-oidc build context: {build_ctx}"
+    )
     expose = [str(p) for p in moidc.get("expose", [])]
     assert "8080" in expose, f"mock-oidc must expose 8080; expose={expose}"
-    assert not moidc.get(
-        "ports"
-    ), f"mock-oidc must NOT publish host ports; ports={moidc.get('ports')}"
+    assert not moidc.get("ports"), (
+        f"mock-oidc must NOT publish host ports; ports={moidc.get('ports')}"
+    )
 
 
 def test_web_depends_on_postgres_and_mock_oidc():
@@ -123,7 +123,9 @@ def test_postgres_runs_init_sql():
     assert any(
         "postgres/init.sql" in str(v) and "docker-entrypoint-initdb.d" in str(v)
         for v in vols
-    ), f"postgres must mount postgres/init.sql into /docker-entrypoint-initdb.d/; got {vols}"
+    ), (
+        f"postgres must mount postgres/init.sql into /docker-entrypoint-initdb.d/; got {vols}"
+    )
 
 
 def test_clickhouse_runs_init_sql():
@@ -132,4 +134,6 @@ def test_clickhouse_runs_init_sql():
     assert any(
         "clickhouse/init.sql" in str(v) and "docker-entrypoint-initdb.d" in str(v)
         for v in vols
-    ), f"clickhouse must mount clickhouse/init.sql into /docker-entrypoint-initdb.d/; got {vols}"
+    ), (
+        f"clickhouse must mount clickhouse/init.sql into /docker-entrypoint-initdb.d/; got {vols}"
+    )

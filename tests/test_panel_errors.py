@@ -46,15 +46,19 @@ def test_returns_recent_items_with_full_attrs():
                 [{"n": 7}],
             ),
             (
-                lambda sql, p: "attributes['error']" in sql
-                and "GROUP BY" in sql
-                and _has_api_error(p),
+                lambda sql, p: (
+                    "attributes['error']" in sql
+                    and "GROUP BY" in sql
+                    and _has_api_error(p)
+                ),
                 [{"k": "rate_limit", "n": 5}, {"k": "timeout", "n": 2}],
             ),
             (
-                lambda sql, p: "attributes['model']" in sql
-                and "GROUP BY" in sql
-                and _has_api_error(p),
+                lambda sql, p: (
+                    "attributes['model']" in sql
+                    and "GROUP BY" in sql
+                    and _has_api_error(p)
+                ),
                 [{"k": "claude-opus-4-7", "n": 7}],
             ),
         ]

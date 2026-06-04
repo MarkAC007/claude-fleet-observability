@@ -638,8 +638,7 @@ class PgSkillOptinsStore:
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "DELETE FROM skill_optins "
-                    "WHERE user_id = %s AND skill_name = %s",
+                    "DELETE FROM skill_optins WHERE user_id = %s AND skill_name = %s",
                     (user_id, skill_name),
                 )
             conn.commit()

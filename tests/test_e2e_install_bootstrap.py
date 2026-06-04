@@ -124,9 +124,9 @@ def test_install_sh_bootstrap_admin_against_live_stack() -> None:
 
     # The users row landed.
     row = _exec_psql("SELECT email, role FROM users WHERE email='alice@example.com';")
-    assert (
-        row == "alice@example.com|admin"
-    ), f"expected exactly one admin user 'alice@example.com', got {row!r}"
+    assert row == "alice@example.com|admin", (
+        f"expected exactly one admin user 'alice@example.com', got {row!r}"
+    )
 
     # Exactly one bootstrap_admin audit row and one bootstrap_init audit row.
     counts = _exec_psql(

@@ -56,9 +56,9 @@ def test_init_mints_16_char_base32_and_audits(client, monkeypatch) -> None:
     assert r.status_code == 200, r.text
     body = r.json()
     code = body.get("one_time_code")
-    assert isinstance(code, str) and CODE_RE.match(
-        code
-    ), f"expected 16-char base32, got {code!r}"
+    assert isinstance(code, str) and CODE_RE.match(code), (
+        f"expected 16-char base32, got {code!r}"
+    )
 
     # Audit row, but NEVER with the code inside.
     rows = al.get_audit_log_store().list_all()

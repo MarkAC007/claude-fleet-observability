@@ -179,6 +179,6 @@ def test_filters_hosts_rejects_non_admin(client):
                 "/api/filters/hosts",
                 headers={"X-Auth-Role": role},
             )
-            assert (
-                r.status_code == 403
-            ), f"role={role!r} should be 403, got {r.status_code}"
+            assert r.status_code == 403, (
+                f"role={role!r} should be 403, got {r.status_code}"
+            )

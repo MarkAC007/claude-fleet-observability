@@ -85,6 +85,6 @@ def test_root_hides_filter_bar_on_admin_routes():
     root = (ROUTES / "__root.tsx").read_text()
     # The root must consult the pathname when deciding to render the bar.
     # Tolerate either an explicit "/admin" check or routing-context API.
-    assert (
-        "/admin" in root or "location.pathname" in root or "useLocation" in root
-    ), "__root.tsx must hide the FilterBar on /admin/* routes"
+    assert "/admin" in root or "location.pathname" in root or "useLocation" in root, (
+        "__root.tsx must hide the FilterBar on /admin/* routes"
+    )

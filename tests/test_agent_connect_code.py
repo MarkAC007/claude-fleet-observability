@@ -55,9 +55,9 @@ def test_connect_code_issued_to_authenticated_user(client):
     assert "code" in body
     code = body["code"]
     assert len(code) == OTC_LEN
-    assert re.fullmatch(
-        rf"[{OTC_CHARSET}]+", code
-    ), f"OTC must be drawn from {OTC_CHARSET}, got {code!r}"
+    assert re.fullmatch(rf"[{OTC_CHARSET}]+", code), (
+        f"OTC must be drawn from {OTC_CHARSET}, got {code!r}"
+    )
     assert "expires_at" in body
     assert "ttl_seconds" in body
     assert body["ttl_seconds"] > 0

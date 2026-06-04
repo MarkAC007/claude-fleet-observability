@@ -44,9 +44,9 @@ def test_fixture_parses_as_json() -> None:
 def test_root_span_is_claude_code_interaction() -> None:
     spans = _spans(_load())
     roots = [s for s in spans if not s.get("parent_span_id")]
-    assert (
-        len(roots) == 1
-    ), f"fixture must declare exactly one root span; got {len(roots)}"
+    assert len(roots) == 1, (
+        f"fixture must declare exactly one root span; got {len(roots)}"
+    )
     assert roots[0]["name"] == "claude_code.interaction", (
         f"root span must be claude_code.interaction per DESIGN §4; "
         f"got {roots[0]['name']!r}"
@@ -80,9 +80,9 @@ def test_every_span_has_same_session_id() -> None:
     must carry the same value."""
     spans = _spans(_load())
     session_ids = {s["attributes"]["session.id"] for s in spans}
-    assert (
-        len(session_ids) == 1
-    ), f"all spans must share one session.id; got {session_ids}"
+    assert len(session_ids) == 1, (
+        f"all spans must share one session.id; got {session_ids}"
+    )
     # Non-empty + plausible
     sid = next(iter(session_ids))
     assert sid, "session.id must not be empty"

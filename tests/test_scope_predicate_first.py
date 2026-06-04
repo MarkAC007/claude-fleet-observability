@@ -91,12 +91,12 @@ def test_clickhouse_queries_scope_first(panel):
         where_pos = sql.upper().index("WHERE")
         rest = sql[where_pos + len("WHERE") :].lstrip()
         first_clause = rest.split(" AND ")[0]
-        assert (
-            "account_uuid" in first_clause
-        ), f"{panel}: scope predicate not first; first clause was: {first_clause!r}"
-        assert (
-            "scope_account_uuid_0" in params
-        ), f"{panel}: missing scope_account_uuid_0 bind in params: {params}"
+        assert "account_uuid" in first_clause, (
+            f"{panel}: scope predicate not first; first clause was: {first_clause!r}"
+        )
+        assert "scope_account_uuid_0" in params, (
+            f"{panel}: missing scope_account_uuid_0 bind in params: {params}"
+        )
 
 
 @pytest.mark.parametrize("panel", PANELS)
@@ -110,6 +110,6 @@ def test_promql_scope_first(panel):
         lbrace = promql.index("{")
         rbrace = promql.index("}")
         first_label = promql[lbrace + 1 : rbrace].split(",")[0].strip()
-        assert first_label.startswith(
-            'user_account_uuid="acc_M"'
-        ), f"{panel}: scope label not first; first label was: {first_label!r}"
+        assert first_label.startswith('user_account_uuid="acc_M"'), (
+            f"{panel}: scope label not first; first label was: {first_label!r}"
+        )

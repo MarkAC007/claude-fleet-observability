@@ -101,9 +101,9 @@ def test_print_strings_emits_all_five_blocks(tmp_path, admin_server) -> None:
         cwd=tmp_path,
         timeout=15,
     )
-    assert (
-        result.returncode == 0
-    ), f"print-strings failed; stdout={result.stdout!r} stderr={result.stderr!r}"
+    assert result.returncode == 0, (
+        f"print-strings failed; stdout={result.stdout!r} stderr={result.stderr!r}"
+    )
     out = result.stdout
     # Block headers
     assert "--- OTLP endpoint ---" in out

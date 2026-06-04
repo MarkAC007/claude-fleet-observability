@@ -818,9 +818,9 @@ def _render_whats_slow_page(rows: list[dict]) -> str:
     if rows:
         body_rows = "\n".join(
             f"<tr>"
-            f'<td><code>{escape(r["trace_id"])}</code></td>'
-            f'<td>{escape(r["root_service_name"])}</td>'
-            f'<td>{escape(r["root_span_name"])}</td>'
+            f"<td><code>{escape(r['trace_id'])}</code></td>"
+            f"<td>{escape(r['root_service_name'])}</td>"
+            f"<td>{escape(r['root_span_name'])}</td>"
             f'<td style="text-align:right">{int(r["duration_ms"])}</td>'
             f"</tr>"
             for r in rows

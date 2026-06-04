@@ -126,6 +126,6 @@ def test_scope_module_never_contains_email_string_literal():
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             if "email" in node.value.lower():
                 bad.append(node.value)
-    assert (
-        not bad
-    ), f"scope.py must never contain an 'email' string literal; found {bad}"
+    assert not bad, (
+        f"scope.py must never contain an 'email' string literal; found {bad}"
+    )

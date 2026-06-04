@@ -217,6 +217,6 @@ def test_callback_sets_httponly_samesite_lax_cookie(client_and_store, monkeypatc
             p for p in lowered.split(",") if p.strip().startswith("cfo_session=")
         )
         assert "httponly" in session_part, f"cookie missing HttpOnly: {session_part}"
-        assert (
-            "samesite=lax" in session_part
-        ), f"cookie missing SameSite=Lax: {session_part}"
+        assert "samesite=lax" in session_part, (
+            f"cookie missing SameSite=Lax: {session_part}"
+        )

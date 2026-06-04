@@ -39,27 +39,27 @@ def test_cc_agent_tokens_has_machine_binding():
         body,
         re.IGNORECASE,
     ), "cc_agent_tokens must have NOT NULL `machine_id` TEXT column"
-    assert re.search(
-        r"\bmachine_name\b\s+TEXT\b", body, re.IGNORECASE
-    ), "cc_agent_tokens must have a `machine_name` TEXT column"
+    assert re.search(r"\bmachine_name\b\s+TEXT\b", body, re.IGNORECASE), (
+        "cc_agent_tokens must have a `machine_name` TEXT column"
+    )
 
 
 def test_cc_agent_tokens_stores_hash_not_plaintext_anti():
     """Anti: token_hash column is the only token-bearing column; no
     plaintext column may exist."""
     body = _table_block("cc_agent_tokens")
-    assert re.search(
-        r"\btoken_hash\b\s+TEXT", body, re.IGNORECASE
-    ), "cc_agent_tokens must have `token_hash` TEXT column"
+    assert re.search(r"\btoken_hash\b\s+TEXT", body, re.IGNORECASE), (
+        "cc_agent_tokens must have `token_hash` TEXT column"
+    )
     # Forbid plaintext-leaking column names.
     for forbidden in ("token_plaintext", "token_value", "bearer"):
-        assert not re.search(
-            rf"\b{forbidden}\b", body, re.IGNORECASE
-        ), f"cc_agent_tokens MUST NOT have a `{forbidden}` column"
+        assert not re.search(rf"\b{forbidden}\b", body, re.IGNORECASE), (
+            f"cc_agent_tokens MUST NOT have a `{forbidden}` column"
+        )
     # `token` (bare) is reserved for plaintext too; only `token_hash` allowed.
-    assert not re.search(
-        r"\btoken\b\s+TEXT", body, re.IGNORECASE
-    ), "cc_agent_tokens MUST store hashes (`token_hash`), not bare `token`"
+    assert not re.search(r"\btoken\b\s+TEXT", body, re.IGNORECASE), (
+        "cc_agent_tokens MUST store hashes (`token_hash`), not bare `token`"
+    )
 
 
 def test_cc_agent_claim_codes_table_present():
@@ -71,9 +71,9 @@ def test_cc_agent_claim_codes_table_present():
         re.IGNORECASE,
     ), "cc_agent_claim_codes.user_id must FK to users"
     # hashed code only — never plaintext
-    assert re.search(
-        r"\bcode_hash\b\s+TEXT[^,]*NOT\s+NULL", body, re.IGNORECASE
-    ), "cc_agent_claim_codes must have NOT NULL `code_hash` TEXT column"
+    assert re.search(r"\bcode_hash\b\s+TEXT[^,]*NOT\s+NULL", body, re.IGNORECASE), (
+        "cc_agent_claim_codes must have NOT NULL `code_hash` TEXT column"
+    )
     assert re.search(
         r"UNIQUE\b.*\bcode_hash\b|\bcode_hash\b[^,]*UNIQUE\b",
         body,
@@ -86,28 +86,28 @@ def test_cc_agent_claim_codes_table_present():
         re.IGNORECASE,
     ), "cc_agent_claim_codes must have NOT NULL `expires_at` TIMESTAMPTZ"
     # single-use marker — nullable, set on claim
-    assert re.search(
-        r"\bclaimed_at\b\s+TIMESTAMPTZ\b", body, re.IGNORECASE
-    ), "cc_agent_claim_codes must have nullable `claimed_at` TIMESTAMPTZ"
+    assert re.search(r"\bclaimed_at\b\s+TIMESTAMPTZ\b", body, re.IGNORECASE), (
+        "cc_agent_claim_codes must have nullable `claimed_at` TIMESTAMPTZ"
+    )
     # machine binding captured on claim
-    assert re.search(
-        r"\bmachine_id\b\s+TEXT\b", body, re.IGNORECASE
-    ), "cc_agent_claim_codes must have a `machine_id` TEXT column"
-    assert re.search(
-        r"\bmachine_name\b\s+TEXT\b", body, re.IGNORECASE
-    ), "cc_agent_claim_codes must have a `machine_name` TEXT column"
+    assert re.search(r"\bmachine_id\b\s+TEXT\b", body, re.IGNORECASE), (
+        "cc_agent_claim_codes must have a `machine_id` TEXT column"
+    )
+    assert re.search(r"\bmachine_name\b\s+TEXT\b", body, re.IGNORECASE), (
+        "cc_agent_claim_codes must have a `machine_name` TEXT column"
+    )
 
 
 def test_cc_agent_claim_codes_no_plaintext_anti():
     body = _table_block("cc_agent_claim_codes")
     for forbidden in ("code_plaintext", "code_value", "otc_value"):
-        assert not re.search(
-            rf"\b{forbidden}\b", body, re.IGNORECASE
-        ), f"cc_agent_claim_codes MUST NOT have a `{forbidden}` column"
+        assert not re.search(rf"\b{forbidden}\b", body, re.IGNORECASE), (
+            f"cc_agent_claim_codes MUST NOT have a `{forbidden}` column"
+        )
     # `code` (bare) reserved for plaintext.
-    assert not re.search(
-        r"\bcode\b\s+TEXT", body, re.IGNORECASE
-    ), "cc_agent_claim_codes MUST store hashes (`code_hash`), not bare `code`"
+    assert not re.search(r"\bcode\b\s+TEXT", body, re.IGNORECASE), (
+        "cc_agent_claim_codes MUST store hashes (`code_hash`), not bare `code`"
+    )
 
 
 def test_agent_release_config_singleton_present():
@@ -118,23 +118,23 @@ def test_agent_release_config_singleton_present():
         body,
         re.IGNORECASE,
     ), "agent_release_config must be singleton id INT PRIMARY KEY DEFAULT 1"
-    assert re.search(
-        r"CHECK\s*\(\s*id\s*=\s*1\s*\)", body, re.IGNORECASE
-    ), "agent_release_config must CHECK (id = 1) — singleton row"
+    assert re.search(r"CHECK\s*\(\s*id\s*=\s*1\s*\)", body, re.IGNORECASE), (
+        "agent_release_config must CHECK (id = 1) — singleton row"
+    )
     assert re.search(
         r"\bchannel\b\s+TEXT[^,]*NOT\s+NULL[^,]*DEFAULT\s+'stable'",
         body,
         re.IGNORECASE,
     ), "agent_release_config must have channel TEXT NOT NULL DEFAULT 'stable'"
-    assert re.search(
-        r"\bcurrent_version\b\s+TEXT\b", body, re.IGNORECASE
-    ), "agent_release_config must have `current_version` TEXT column"
-    assert re.search(
-        r"\bmin_compatible_version\b\s+TEXT\b", body, re.IGNORECASE
-    ), "agent_release_config must have `min_compatible_version` TEXT column"
-    assert re.search(
-        r"\brelease_url_template\b\s+TEXT\b", body, re.IGNORECASE
-    ), "agent_release_config must have `release_url_template` TEXT column"
+    assert re.search(r"\bcurrent_version\b\s+TEXT\b", body, re.IGNORECASE), (
+        "agent_release_config must have `current_version` TEXT column"
+    )
+    assert re.search(r"\bmin_compatible_version\b\s+TEXT\b", body, re.IGNORECASE), (
+        "agent_release_config must have `min_compatible_version` TEXT column"
+    )
+    assert re.search(r"\brelease_url_template\b\s+TEXT\b", body, re.IGNORECASE), (
+        "agent_release_config must have `release_url_template` TEXT column"
+    )
     assert re.search(
         r"\bupdated_at\b\s+TIMESTAMPTZ[^,]*DEFAULT\s+now\(\)",
         body,

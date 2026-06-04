@@ -91,9 +91,9 @@ def test_local_login_success_writes_audit_row(client_admin_seeded):
     assert r.status_code in (200, 302), r.text
 
     after = get_audit_log_store().count(action="login.local_form")
-    assert (
-        after == before + 1
-    ), "successful local-form login must append exactly one login.local_form audit row"
+    assert after == before + 1, (
+        "successful local-form login must append exactly one login.local_form audit row"
+    )
 
     # Verify the actor on the new row.
     rows = get_audit_log_store().query(action="login.local_form", limit=10)

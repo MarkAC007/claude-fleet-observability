@@ -81,9 +81,9 @@ def test_resource_attributes_omits_team(client):
         headers={"X-Auth-Role": "admin"},
     )
     ra = resp.json()["resource_attributes"].lower()
-    assert (
-        "team" not in ra
-    ), f"Cowork OTEL_RESOURCE_ATTRIBUTES must NOT contain 'team'; got: {ra!r}"
+    assert "team" not in ra, (
+        f"Cowork OTEL_RESOURCE_ATTRIBUTES must NOT contain 'team'; got: {ra!r}"
+    )
 
 
 def test_member_403(client):

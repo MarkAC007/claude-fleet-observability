@@ -40,14 +40,14 @@ def _bootstrap_workdir(tmp_path: Path) -> Path:
 
 def _assert_image_pinned(image: str) -> None:
     assert image, "service must declare an image"
-    assert not image.endswith(
-        ":latest"
-    ), f"image {image!r} pinned at :latest — must be version-pinned"
+    assert not image.endswith(":latest"), (
+        f"image {image!r} pinned at :latest — must be version-pinned"
+    )
     # Version-pin format: name:semver (e.g. grafana/grafana:11.4.0).
     # The pin may also be a digest (@sha256:...) if a future revision wants.
-    assert ":" in image and not image.endswith(
-        ":"
-    ), f"image {image!r} must declare a version tag"
+    assert ":" in image and not image.endswith(":"), (
+        f"image {image!r} must declare a version tag"
+    )
 
 
 def test_overrides_with_grafana(tmp_path) -> None:

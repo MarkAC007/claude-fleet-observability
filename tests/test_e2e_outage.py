@@ -151,9 +151,9 @@ def test_synthetic_client_buffers_on_collector_down():
         payload = _otlp_log(user_id, idx)
         status, _ = _send(payload, timeout=3.0)
         # Caddy returns 502 with collector down; treat any non-2xx as buffer-it.
-        assert (
-            status is None or status >= 500
-        ), f"with collector down, expected 5xx/error; got {status} for idx={idx}"
+        assert status is None or status >= 500, (
+            f"with collector down, expected 5xx/error; got {status} for idx={idx}"
+        )
         buffered.append(payload)
 
     # 2) bring collector back, replay buffer.

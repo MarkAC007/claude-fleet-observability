@@ -28,13 +28,13 @@ def test_backfill_does_not_import_token_path():
                     "out of scope for OTLP ingest (use --otlp-token)"
                 )
         if isinstance(node, ast.Attribute):
-            assert (
-                node.attr not in forbidden
-            ), f"backfill.py references {node.attr} — forbidden per DESIGN §5"
+            assert node.attr not in forbidden, (
+                f"backfill.py references {node.attr} — forbidden per DESIGN §5"
+            )
         if isinstance(node, ast.Name):
-            assert (
-                node.id not in forbidden
-            ), f"backfill.py references {node.id} — forbidden per DESIGN §5"
+            assert node.id not in forbidden, (
+                f"backfill.py references {node.id} — forbidden per DESIGN §5"
+            )
 
 
 def test_backfill_does_not_mention_per_user_token_string():

@@ -321,9 +321,9 @@ def test_postgres_brand_store_wired_in_lifespan():
     """The latent M7 regression (PostgresBrandStore existed but was never
     wired) is closed in M9.1, not deferred."""
     src = _read("web/cfo_web/app.py")
-    assert (
-        "set_brand_store(PostgresBrandStore" in src
-    ), "PostgresBrandStore must be wired in lifespan when CFO_DB_DSN is set"
+    assert "set_brand_store(PostgresBrandStore" in src, (
+        "PostgresBrandStore must be wired in lifespan when CFO_DB_DSN is set"
+    )
 
 
 # ---------- Anti 11: UserStore.list_users() in Protocol ----------------------
@@ -332,9 +332,9 @@ def test_postgres_brand_store_wired_in_lifespan():
 def test_userstore_protocol_has_list_users():
     from cfo_web.users import UserStore
 
-    assert hasattr(
-        UserStore, "list_users"
-    ), "UserStore Protocol must declare list_users (codex M8 finding #1)"
+    assert hasattr(UserStore, "list_users"), (
+        "UserStore Protocol must declare list_users (codex M8 finding #1)"
+    )
     sig = inspect.signature(UserStore.list_users)
     assert list(sig.parameters) == ["self"]
 
@@ -354,9 +354,9 @@ def test_e2e_conftest_no_seed_workaround_helper():
             )
         if isinstance(n, ast.Call):
             name = getattr(n.func, "id", None) or getattr(n.func, "attr", None)
-            assert (
-                name != "_seed_pg_user_for_admin"
-            ), "_seed_pg_user_for_admin() still called in tests/e2e/conftest.py"
+            assert name != "_seed_pg_user_for_admin", (
+                "_seed_pg_user_for_admin() still called in tests/e2e/conftest.py"
+            )
 
 
 # ---------- Anti 13: every Pg write commits ----------------------------------

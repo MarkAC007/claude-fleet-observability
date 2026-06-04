@@ -37,19 +37,25 @@ def _ch_with(
     return InMemoryChClient(
         responses=[
             (
-                lambda sql, p: "claude_code.api_request" in (p or {}).values()
-                and "input_tokens" in sql,
+                lambda sql, p: (
+                    "claude_code.api_request" in (p or {}).values()
+                    and "input_tokens" in sql
+                ),
                 [{"tokens": tokens, "cost_usd": cost_usd}],
             ),
             (
-                lambda sql, p: "claude_code.user_prompt" in (p or {}).values()
-                and "DISTINCT" in sql,
+                lambda sql, p: (
+                    "claude_code.user_prompt" in (p or {}).values()
+                    and "DISTINCT" in sql
+                ),
                 [{"n": sess_count}],
             ),
             (
-                lambda sql, p: "claude_code.tool_result" in (p or {}).values()
-                and "DISTINCT" not in sql
-                and "input_tokens" not in sql,
+                lambda sql, p: (
+                    "claude_code.tool_result" in (p or {}).values()
+                    and "DISTINCT" not in sql
+                    and "input_tokens" not in sql
+                ),
                 [{"n": tool_count}],
             ),
             (
@@ -141,9 +147,9 @@ def test_summary_scope_predicate_first_for_member():
         where_pos = sql.upper().index("WHERE")
         rest = sql[where_pos:]
         first_predicate = rest.split(" AND ")[0]
-        assert (
-            "account_uuid" in first_predicate
-        ), f"non-admin SQL must scope first: {sql}"
+        assert "account_uuid" in first_predicate, (
+            f"non-admin SQL must scope first: {sql}"
+        )
         assert params["scope_account_uuid_0"] == "acc_A"
 
 

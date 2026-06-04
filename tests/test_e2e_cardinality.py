@@ -163,9 +163,9 @@ def test_session_id_and_email_not_in_prometheus_labels():
     ]
     assert metric_lines, "no claude_code session-count series in scrape"
     for line in metric_lines:
-        assert (
-            "session_id=" not in line
-        ), f"session_id leaked into metric labels: {line}"
-        assert (
-            "user_email=" not in line
-        ), f"user_email leaked into metric labels: {line}"
+        assert "session_id=" not in line, (
+            f"session_id leaked into metric labels: {line}"
+        )
+        assert "user_email=" not in line, (
+            f"user_email leaked into metric labels: {line}"
+        )

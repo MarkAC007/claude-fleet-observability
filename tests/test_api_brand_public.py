@@ -79,9 +79,9 @@ def test_get_api_brand_returns_resolved_env_values(client):
 def test_get_api_brand_response_has_exact_key_set(client):
     tc, _ = client
     body = tc.get("/api/brand").json()
-    assert (
-        set(body.keys()) == EXPECTED_KEYS
-    ), f"unexpected keys: {set(body.keys()) ^ EXPECTED_KEYS}"
+    assert set(body.keys()) == EXPECTED_KEYS, (
+        f"unexpected keys: {set(body.keys()) ^ EXPECTED_KEYS}"
+    )
 
 
 def test_get_api_brand_db_row_fills_env_unset_field(client, monkeypatch):

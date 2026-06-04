@@ -51,6 +51,6 @@ def test_users_route_disables_self_role_change_client_side():
         "is_self",
         "disabled",
     ]
-    assert any(
-        n in src for n in needles
-    ), "users route should disable role change on self-row"
+    assert any(n in src for n in needles), (
+        "users route should disable role change on self-row"
+    )

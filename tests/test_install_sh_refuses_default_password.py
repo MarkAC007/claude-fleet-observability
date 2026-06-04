@@ -82,12 +82,12 @@ def test_install_sh_exists() -> None:
 def test_install_sh_refuses_default_password_from_env_file(tmp_path: Path) -> None:
     env_path = _write_env(tmp_path, password=DEFAULT_PASSWORD)
     res = _run_validate(env_path)
-    assert (
-        res.returncode != 0
-    ), f"install.sh validate must refuse default password (got rc={res.returncode}, stdout={res.stdout!r}, stderr={res.stderr!r})"
-    assert (
-        "default" in res.stderr.lower()
-    ), f"stderr must mention 'default' (got {res.stderr!r})"
+    assert res.returncode != 0, (
+        f"install.sh validate must refuse default password (got rc={res.returncode}, stdout={res.stdout!r}, stderr={res.stderr!r})"
+    )
+    assert "default" in res.stderr.lower(), (
+        f"stderr must mention 'default' (got {res.stderr!r})"
+    )
 
 
 def test_install_sh_refuses_default_password_from_live_env(tmp_path: Path) -> None:
@@ -96,12 +96,12 @@ def test_install_sh_refuses_default_password_from_live_env(tmp_path: Path) -> No
     res = _run_validate(
         env_path, extra_env={"CFO_BOOTSTRAP_ADMIN_PASSWORD": DEFAULT_PASSWORD}
     )
-    assert (
-        res.returncode != 0
-    ), f"install.sh validate must refuse default password from live env (got rc={res.returncode})"
-    assert (
-        "default" in res.stderr.lower()
-    ), f"stderr must mention 'default' (got {res.stderr!r})"
+    assert res.returncode != 0, (
+        f"install.sh validate must refuse default password from live env (got rc={res.returncode})"
+    )
+    assert "default" in res.stderr.lower(), (
+        f"stderr must mention 'default' (got {res.stderr!r})"
+    )
 
 
 def test_install_sh_allows_non_default_password(tmp_path: Path) -> None:
@@ -114,9 +114,9 @@ def test_install_sh_allows_non_default_password(tmp_path: Path) -> None:
     env_path = _write_env(tmp_path, password="a-real-password-please")
     res = _run_validate(env_path)
     # Whatever failed, it must not be the bootstrap-password guard.
-    assert (
-        "default" not in res.stderr.lower() or "OIDC" in res.stderr
-    ), f"non-default password must not trigger the default-password guard (stderr={res.stderr!r})"
+    assert "default" not in res.stderr.lower() or "OIDC" in res.stderr, (
+        f"non-default password must not trigger the default-password guard (stderr={res.stderr!r})"
+    )
 
 
 def test_install_sh_allows_empty_password(tmp_path: Path) -> None:
@@ -124,9 +124,9 @@ def test_install_sh_allows_empty_password(tmp_path: Path) -> None:
     env_path = _write_env(tmp_path, password=None)
     res = _run_validate(env_path)
     # The guard must not fire on empty.
-    assert (
-        "default password" not in res.stderr.lower()
-    ), f"empty password must not trigger the default-password guard (stderr={res.stderr!r})"
+    assert "default password" not in res.stderr.lower(), (
+        f"empty password must not trigger the default-password guard (stderr={res.stderr!r})"
+    )
 
 
 def test_install_sh_allows_empty_live_env_password(tmp_path: Path) -> None:
@@ -171,10 +171,10 @@ def test_install_sh_validate_diagnostic_shape(tmp_path: Path, phrase: str) -> No
     # the parametrize set; we just check the literal here and rely on the
     # text checks in the aggregator for the regex variants.
     if phrase == "default password":
-        assert (
-            "default password" in res.stderr.lower()
-        ), f"stderr must include 'default password' (got {res.stderr!r})"
+        assert "default password" in res.stderr.lower(), (
+            f"stderr must include 'default password' (got {res.stderr!r})"
+        )
     else:
-        assert re.search(
-            phrase, res.stderr, re.IGNORECASE
-        ), f"stderr must match {phrase!r} (got {res.stderr!r})"
+        assert re.search(phrase, res.stderr, re.IGNORECASE), (
+            f"stderr must match {phrase!r} (got {res.stderr!r})"
+        )

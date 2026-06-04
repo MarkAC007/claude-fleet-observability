@@ -143,9 +143,9 @@ def test_dashboard_whats_slow_renders_table_when_enabled(monkeypatch) -> None:
     # Each Tempo row renders as a <tr>. Header row + 2 data rows -> >=2 <tr>.
     assert body.count("<tr") >= 2, f"missing per-trace rows; body={body[:400]!r}"
     # Sorted desc — fastest trace_id appears AFTER the slowest in HTML.
-    assert body.index("row-a") < body.index(
-        "row-b"
-    ), "rows must render sorted by duration desc; body order wrong"
+    assert body.index("row-a") < body.index("row-b"), (
+        "rows must render sorted by duration desc; body order wrong"
+    )
 
 
 def test_dashboard_whats_slow_html_escapes_tempo_strings(monkeypatch) -> None:
@@ -173,6 +173,6 @@ def test_dashboard_whats_slow_html_escapes_tempo_strings(monkeypatch) -> None:
         client = TestClient(app_module.app)
         r = client.get("/dashboard/whats-slow")
     assert r.status_code == 200
-    assert (
-        "<script>alert(1)</script>" not in r.text
-    ), "untrusted Tempo strings must be HTML-escaped in the rendered table"
+    assert "<script>alert(1)</script>" not in r.text, (
+        "untrusted Tempo strings must be HTML-escaped in the rendered table"
+    )

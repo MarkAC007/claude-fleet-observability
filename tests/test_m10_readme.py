@@ -11,23 +11,23 @@ README = REPO_ROOT / "README.md"
 
 def test_readme_documents_enable_flag() -> None:
     body = README.read_text()
-    assert (
-        "CFO_TRACES_ENABLED=true" in body
-    ), "README must show the operator the exact enable string"
+    assert "CFO_TRACES_ENABLED=true" in body, (
+        "README must show the operator the exact enable string"
+    )
 
 
 def test_readme_references_with_tempo_profile() -> None:
     body = README.read_text()
-    assert (
-        "--profile with-tempo" in body
-    ), "README must show the install.sh --profile with-tempo invocation"
+    assert "--profile with-tempo" in body, (
+        "README must show the install.sh --profile with-tempo invocation"
+    )
 
 
 def test_readme_references_whats_slow_dashboard_path() -> None:
     body = README.read_text()
-    assert (
-        "/dashboard/whats-slow" in body
-    ), "README must point operators at the dashboard URL"
+    assert "/dashboard/whats-slow" in body, (
+        "README must point operators at the dashboard URL"
+    )
 
 
 def test_readme_warns_about_telemetry_beta_requirement() -> None:

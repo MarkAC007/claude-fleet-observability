@@ -48,9 +48,9 @@ def test_managed_settings_download_keeps_content_logging_off(
         "OTEL_LOG_TOOL_DETAILS",
         "OTEL_LOG_TOOL_CONTENT",
     ):
-        assert _content_toggle_off(
-            env, key
-        ), f"OS={os_param}: {key}={env[key]!r} is not OFF; compliance default violated"
+        assert _content_toggle_off(env, key), (
+            f"OS={os_param}: {key}={env[key]!r} is not OFF; compliance default violated"
+        )
     # OTLP endpoint should be present so the paste-into-managed-settings
     # flow actually ships somewhere.
     assert "OTEL_EXPORTER_OTLP_ENDPOINT" in env, env

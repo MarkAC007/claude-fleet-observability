@@ -33,8 +33,7 @@ def test_bearertokenauth_extension_declared():
     cfg = _load(COLLECTOR)
     extensions = cfg.get("extensions") or {}
     assert "bearertokenauth" in extensions, (
-        "otel-collector/config.yaml must declare a 'bearertokenauth' extension "
-        "(GH #51)"
+        "otel-collector/config.yaml must declare a 'bearertokenauth' extension (GH #51)"
     )
     bta = extensions["bearertokenauth"]
     assert bta.get("scheme", "Bearer") == "Bearer"
@@ -76,10 +75,9 @@ def test_compose_passes_agent_token_to_otel_collector():
     env = otelc.get("environment") or {}
     # compose.yaml environment is a mapping {KEY: VALUE} in this repo.
     assert "CFO_AGENT_TOKEN" in env, (
-        "compose.yaml otel-collector.environment must include CFO_AGENT_TOKEN "
-        "(GH #51)"
+        "compose.yaml otel-collector.environment must include CFO_AGENT_TOKEN (GH #51)"
     )
     val = str(env["CFO_AGENT_TOKEN"])
-    assert (
-        "${CFO_AGENT_TOKEN" in val
-    ), f"otel-collector CFO_AGENT_TOKEN must come from host env; got {val!r}"
+    assert "${CFO_AGENT_TOKEN" in val, (
+        f"otel-collector CFO_AGENT_TOKEN must come from host env; got {val!r}"
+    )

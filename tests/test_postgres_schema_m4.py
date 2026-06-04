@@ -36,33 +36,33 @@ def test_telemetry_settings_single_row():
     assert re.search(
         r"\bid\s+INT[^,]*PRIMARY\s+KEY[^,]*DEFAULT\s+1", body, re.IGNORECASE
     ), "telemetry_settings.id must be INT PRIMARY KEY DEFAULT 1 (single-row)"
-    assert re.search(
-        r"CHECK\s*\(\s*id\s*=\s*1\s*\)", body, re.IGNORECASE
-    ), "telemetry_settings must have CHECK (id = 1) — single-row table"
+    assert re.search(r"CHECK\s*\(\s*id\s*=\s*1\s*\)", body, re.IGNORECASE), (
+        "telemetry_settings must have CHECK (id = 1) — single-row table"
+    )
 
 
 def test_telemetry_settings_carries_otel_log_flags():
     body = _table_block("telemetry_settings")
     # The three flags admins can flip — DESIGN §9 Claude Code surface table.
     for col in ("log_user_prompts", "log_tool_details", "log_tool_content"):
-        assert re.search(
-            rf"\b{col}\b\s+BOOLEAN", body, re.IGNORECASE
-        ), f"telemetry_settings.{col} BOOLEAN missing"
+        assert re.search(rf"\b{col}\b\s+BOOLEAN", body, re.IGNORECASE), (
+            f"telemetry_settings.{col} BOOLEAN missing"
+        )
 
 
 def test_telemetry_settings_carries_otlp_fields():
     body = _table_block("telemetry_settings")
     for col in ("otlp_endpoint", "otlp_protocol", "otlp_headers"):
-        assert re.search(
-            rf"\b{col}\b\s+TEXT", body, re.IGNORECASE
-        ), f"telemetry_settings.{col} TEXT missing"
+        assert re.search(rf"\b{col}\b\s+TEXT", body, re.IGNORECASE), (
+            f"telemetry_settings.{col} TEXT missing"
+        )
 
 
 def test_telemetry_settings_has_updated_at():
     body = _table_block("telemetry_settings")
-    assert re.search(
-        r"\bupdated_at\b\s+TIMESTAMPTZ", body, re.IGNORECASE
-    ), "telemetry_settings.updated_at TIMESTAMPTZ missing"
+    assert re.search(r"\bupdated_at\b\s+TIMESTAMPTZ", body, re.IGNORECASE), (
+        "telemetry_settings.updated_at TIMESTAMPTZ missing"
+    )
 
 
 def test_no_raw_api_bodies_runtime_toggle():

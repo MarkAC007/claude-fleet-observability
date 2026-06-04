@@ -28,9 +28,9 @@ def test_compose_services_unchanged():
     got = set(data.get("services", {}).keys())
     new = got - EXPECTED_SERVICES
     removed = EXPECTED_SERVICES - got
-    assert (
-        not new and not removed
-    ), f"compose service set drifted; new={new}, removed={removed}"
+    assert not new and not removed, (
+        f"compose service set drifted; new={new}, removed={removed}"
+    )
 
 
 def test_web_service_still_builds_from_local_path():
@@ -57,6 +57,6 @@ def test_caddy_still_owns_host_port_7780():
     data = yaml.safe_load(COMPOSE.read_text())
     caddy = data["services"]["caddy"]
     ports = caddy.get("ports") or []
-    assert any(
-        "7780" in str(p) for p in ports
-    ), "M3 must NOT relocate the dashboard host port from 7780"
+    assert any("7780" in str(p) for p in ports), (
+        "M3 must NOT relocate the dashboard host port from 7780"
+    )

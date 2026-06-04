@@ -163,9 +163,9 @@ def test_oidc_login_survives_web_restart(live_url):
         text=True,
         check=False,
     )
-    assert (
-        dsn_check.stdout.strip()
-    ), "CFO_DB_DSN not set in the web container; pg-persistence is not under test"
+    assert dsn_check.stdout.strip(), (
+        "CFO_DB_DSN not set in the web container; pg-persistence is not under test"
+    )
 
     # ---- First login + admin action ----
     with httpx.Client() as client:

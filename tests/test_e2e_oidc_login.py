@@ -166,9 +166,9 @@ def test_full_oidc_login_flow_creates_user_and_session():
             check=False,
         )
         loc = out.stdout.strip()
-        assert loc.startswith(
-            "http://localhost:7780/auth/callback"
-        ), f"unexpected authorize redirect: stdout={out.stdout!r} stderr={out.stderr!r}"
+        assert loc.startswith("http://localhost:7780/auth/callback"), (
+            f"unexpected authorize redirect: stdout={out.stdout!r} stderr={out.stderr!r}"
+        )
 
         # Step 3: GET the callback — uses the state cookie set in step 1.
         callback_path = loc.replace("http://localhost:7780", "")

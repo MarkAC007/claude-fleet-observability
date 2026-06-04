@@ -31,9 +31,9 @@ def test_script_is_single_file_under_bin():
     """Anti: bin/reconcile/ package would block MDM script-run workflows."""
     assert SCRIPT_PATH.exists(), "bin/reconcile-skills.py must exist"
     pkg_dir = REPO_ROOT / "bin" / "reconcile"
-    assert (
-        not pkg_dir.exists()
-    ), "bin/reconcile/ package forbidden — MDM workflows ship a single file"
+    assert not pkg_dir.exists(), (
+        "bin/reconcile/ package forbidden — MDM workflows ship a single file"
+    )
 
 
 def test_script_imports_are_stdlib_only():
@@ -60,9 +60,9 @@ def test_script_imports_are_stdlib_only():
     bad = used & forbidden
     assert not bad, f"reconcile-skills.py imports forbidden module(s): {bad}"
     cfo_web_used = {n for n in used if n.startswith("cfo_web")}
-    assert (
-        not cfo_web_used
-    ), f"reconcile-skills.py must not import cfo_web.*: {cfo_web_used}"
+    assert not cfo_web_used, (
+        f"reconcile-skills.py must not import cfo_web.*: {cfo_web_used}"
+    )
 
 
 def test_script_runs_help_with_zero_exit():
@@ -307,9 +307,9 @@ def test_reconcile_removes_owned_skill_dropped_from_manifest(tmp_path):
             str(tmp_path),
         )
         assert r.returncode == 0
-    assert not (
-        tmp_path / "pr-template"
-    ).exists(), "owned skill dropped from manifest must be removed"
+    assert not (tmp_path / "pr-template").exists(), (
+        "owned skill dropped from manifest must be removed"
+    )
     # Still-owned skill kept.
     assert (tmp_path / "security-review").is_dir()
 

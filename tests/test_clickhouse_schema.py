@@ -53,9 +53,9 @@ def test_required_columns_present():
 
 def test_engine_partition_and_order():
     sql = _sql()
-    assert re.search(
-        r"ENGINE\s*=\s*MergeTree", sql, re.IGNORECASE
-    ), "must use MergeTree engine"
+    assert re.search(r"ENGINE\s*=\s*MergeTree", sql, re.IGNORECASE), (
+        "must use MergeTree engine"
+    )
     assert re.search(
         r"PARTITION\s+BY\s+toYYYYMM\s*\(\s*timestamp\s*\)", sql, re.IGNORECASE
     ), "must PARTITION BY toYYYYMM(timestamp)"

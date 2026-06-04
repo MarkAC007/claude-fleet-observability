@@ -41,9 +41,9 @@ def test_anti_base_collector_has_no_traces_pipeline() -> None:
 # (3) CFO_TRACES_ENABLED defaults to false in .env.example.
 def test_anti_traces_flag_defaults_to_false() -> None:
     lines = (REPO_ROOT / ".env.example").read_text().splitlines()
-    assert (
-        "CFO_TRACES_ENABLED=false" in lines
-    ), "CFO_TRACES_ENABLED must default to false in .env.example (DESIGN §15 #7)."
+    assert "CFO_TRACES_ENABLED=false" in lines, (
+        "CFO_TRACES_ENABLED must default to false in .env.example (DESIGN §15 #7)."
+    )
     # And it must NOT appear anywhere as =true (that would be a tip-toed enable).
     for line in lines:
         stripped = line.strip()
@@ -75,9 +75,9 @@ def test_anti_dashboard_whats_slow_404_when_unset() -> None:
     # The /dashboard/whats-slow route exists AND guards via _traces_enabled.
     assert "/dashboard/whats-slow" in src
     # Adjacent CFO_TRACES_ENABLED guard
-    assert (
-        "CFO_TRACES_ENABLED" in src
-    ), "dashboard_whats_slow handler must guard on CFO_TRACES_ENABLED"
+    assert "CFO_TRACES_ENABLED" in src, (
+        "dashboard_whats_slow handler must guard on CFO_TRACES_ENABLED"
+    )
 
 
 # (5) Tempo image pinned to semver in install.sh.
@@ -97,9 +97,9 @@ def test_anti_tempo_yaml_is_non_empty_and_mounted() -> None:
     assert tempo_yaml.stat().st_size > 0, "tempo/tempo.yaml must not be empty"
     # The mount string appears literally in install.sh's heredoc.
     install = (REPO_ROOT / "install.sh").read_text()
-    assert (
-        "./tempo/tempo.yaml:/etc/tempo.yaml:ro" in install
-    ), "install.sh _emit_tempo_overlay must bind-mount ./tempo/tempo.yaml read-only"
+    assert "./tempo/tempo.yaml:/etc/tempo.yaml:ro" in install, (
+        "install.sh _emit_tempo_overlay must bind-mount ./tempo/tempo.yaml read-only"
+    )
 
 
 # (7) session.id is NOT in traces-overlay's delete actions.
@@ -159,9 +159,9 @@ def test_anti_minimal_profile_path_unchanged_in_install_sh() -> None:
     # The `minimal)` case in cmd_overrides must rm the tempo overlay.
     m = re.search(r"minimal\)(.*?);;", install, re.DOTALL)
     assert m, "install.sh `minimal)` arm missing"
-    assert "rm -f" in m.group(1) and "compose.with-tempo.yaml" in m.group(
-        1
-    ), "minimal profile must explicitly rm any stale compose.with-tempo.yaml"
+    assert "rm -f" in m.group(1) and "compose.with-tempo.yaml" in m.group(1), (
+        "minimal profile must explicitly rm any stale compose.with-tempo.yaml"
+    )
 
 
 # (12) Synthetic span fixture passes its own structural test — covered by
@@ -182,13 +182,13 @@ def test_anti_tempo_data_is_named_volume_not_host_bind() -> None:
     install = (REPO_ROOT / "install.sh").read_text()
     # The generated overlay should declare `volumes:\n  tempo-data:` (named
     # volume) and bind it as `tempo-data:/var/tempo` — never a host path.
-    assert (
-        "tempo-data:/var/tempo" in install
-    ), "tempo container must mount the named tempo-data volume at /var/tempo"
+    assert "tempo-data:/var/tempo" in install, (
+        "tempo container must mount the named tempo-data volume at /var/tempo"
+    )
     # No `./tempo-data:` or `/var/cfo-tempo-data:` (host paths) should appear.
-    assert (
-        "./tempo-data" not in install
-    ), "tempo-data must be a named volume, not a host bind-mount"
+    assert "./tempo-data" not in install, (
+        "tempo-data must be a named volume, not a host bind-mount"
+    )
 
 
 # Note: README documentation assertion lives in tests/test_m10_readme.py

@@ -65,9 +65,9 @@ def test_top_level_minimum_permissions(wf: Path) -> None:
     if isinstance(perms, str):
         assert perms == "read-all", f"{wf.name}: permissions string must be 'read-all'"
     else:
-        assert (
-            perms.get("contents") == "read"
-        ), f"{wf.name}: top-level permissions.contents must be 'read'"
+        assert perms.get("contents") == "read", (
+            f"{wf.name}: top-level permissions.contents must be 'read'"
+        )
 
 
 @pytest.mark.parametrize("wf", STRICT_WORKFLOWS, ids=lambda p: p.name)
@@ -76,12 +76,12 @@ def test_concurrency_block(wf: Path) -> None:
     concur = data.get("concurrency")
     assert isinstance(concur, dict), f"{wf.name}: missing concurrency block"
     group = concur.get("group", "")
-    assert (
-        "github.ref" in group
-    ), f"{wf.name}: concurrency.group must reference github.ref (got {group!r})"
-    assert (
-        concur.get("cancel-in-progress") is True
-    ), f"{wf.name}: concurrency.cancel-in-progress must be true"
+    assert "github.ref" in group, (
+        f"{wf.name}: concurrency.group must reference github.ref (got {group!r})"
+    )
+    assert concur.get("cancel-in-progress") is True, (
+        f"{wf.name}: concurrency.cancel-in-progress must be true"
+    )
 
 
 @pytest.mark.parametrize("wf", WORKFLOW_FILES, ids=lambda p: p.name)
@@ -99,17 +99,17 @@ def test_no_pull_request_target(wf: Path) -> None:
     # PyYAML parses YAML key `on` as boolean True if unquoted at top level.
     trigger = data.get("on") if "on" in data else data.get(True)
     if isinstance(trigger, dict):
-        assert (
-            "pull_request_target" not in trigger
-        ), f"{wf.name}: pull_request_target trigger forbidden"
+        assert "pull_request_target" not in trigger, (
+            f"{wf.name}: pull_request_target trigger forbidden"
+        )
     elif isinstance(trigger, list):
-        assert (
-            "pull_request_target" not in trigger
-        ), f"{wf.name}: pull_request_target trigger forbidden"
+        assert "pull_request_target" not in trigger, (
+            f"{wf.name}: pull_request_target trigger forbidden"
+        )
     elif isinstance(trigger, str):
-        assert (
-            trigger != "pull_request_target"
-        ), f"{wf.name}: pull_request_target trigger forbidden"
+        assert trigger != "pull_request_target", (
+            f"{wf.name}: pull_request_target trigger forbidden"
+        )
 
 
 def test_secret_scan_and_tests_do_not_declare_contents_write() -> None:
@@ -119,6 +119,6 @@ def test_secret_scan_and_tests_do_not_declare_contents_write() -> None:
         data = _load(p)
         perms = data.get("permissions") or {}
         if isinstance(perms, dict):
-            assert (
-                perms.get("contents") != "write"
-            ), f"{name}: top-level contents: write forbidden"
+            assert perms.get("contents") != "write", (
+                f"{name}: top-level contents: write forbidden"
+            )

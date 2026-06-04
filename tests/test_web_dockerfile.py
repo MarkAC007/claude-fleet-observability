@@ -20,9 +20,9 @@ def test_from_is_pinned_python_slim():
         r"^\s*FROM\s+python:\d+(?:\.\d+)?-slim[@:][\w.\-:]+", text, re.MULTILINE
     )
     assert m, "web/Dockerfile must FROM python:<N>-slim pinned by digest or tag"
-    assert (
-        "@sha256:" in m.group(0)
-    ), "web/Dockerfile must pin python:<N>-slim by digest (@sha256:...) — tag-only is unpinned"
+    assert "@sha256:" in m.group(0), (
+        "web/Dockerfile must pin python:<N>-slim by digest (@sha256:...) — tag-only is unpinned"
+    )
 
 
 def test_uses_glob_copy_not_enumerated():
@@ -38,9 +38,9 @@ def test_uses_glob_copy_not_enumerated():
 
 
 def test_exposes_8000():
-    assert re.search(
-        r"^\s*EXPOSE\s+8000", _text(), re.MULTILINE
-    ), "web/Dockerfile must EXPOSE 8000"
+    assert re.search(r"^\s*EXPOSE\s+8000", _text(), re.MULTILINE), (
+        "web/Dockerfile must EXPOSE 8000"
+    )
 
 
 def test_installs_requirements_before_app_copy():
@@ -84,9 +84,9 @@ def test_dockerfile_uses_npm_ci_not_install():
     bad_lines = [
         ln for ln in text.splitlines() if "npm install" in ln and "ci" not in ln
     ]
-    assert (
-        not bad_lines
-    ), f"Dockerfile must use `npm ci`, not `npm install`: {bad_lines}"
+    assert not bad_lines, (
+        f"Dockerfile must use `npm ci`, not `npm install`: {bad_lines}"
+    )
 
 
 def test_spa_dist_copied_from_ui_build_stage():

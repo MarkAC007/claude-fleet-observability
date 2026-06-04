@@ -159,9 +159,9 @@ def test_main_runs_full_flow_with_stubbed_docker(tmp_path, stack_server) -> None
         cwd=tmp_path,
         timeout=20,
     )
-    assert (
-        result.returncode == 0
-    ), f"main flow failed; stdout={result.stdout!r} stderr={result.stderr!r}"
+    assert result.returncode == 0, (
+        f"main flow failed; stdout={result.stdout!r} stderr={result.stderr!r}"
+    )
     # validate ran
     assert ".env validates" in result.stdout
     # bootstrap-admin produced a code
@@ -258,12 +258,12 @@ def test_main_writes_first_run_flag(tmp_path, stack_server) -> None:
     )
     assert result.returncode == 0, result.stderr
     contents = env_path.read_text()
-    assert (
-        "CFO_FIRST_RUN=1" in contents
-    ), f"CFO_FIRST_RUN=1 not added to .env after main run:\n{contents}"
-    assert (
-        contents.count("CFO_FIRST_RUN=") == 1
-    ), f"CFO_FIRST_RUN should appear exactly once:\n{contents}"
+    assert "CFO_FIRST_RUN=1" in contents, (
+        f"CFO_FIRST_RUN=1 not added to .env after main run:\n{contents}"
+    )
+    assert contents.count("CFO_FIRST_RUN=") == 1, (
+        f"CFO_FIRST_RUN should appear exactly once:\n{contents}"
+    )
 
     # Second run: still exactly one CFO_FIRST_RUN= line (idempotent).
     result2 = subprocess.run(
@@ -283,9 +283,9 @@ def test_main_writes_first_run_flag(tmp_path, stack_server) -> None:
     )
     assert result2.returncode == 0, result2.stderr
     contents2 = env_path.read_text()
-    assert (
-        contents2.count("CFO_FIRST_RUN=") == 1
-    ), f"CFO_FIRST_RUN duplicated on second run:\n{contents2}"
+    assert contents2.count("CFO_FIRST_RUN=") == 1, (
+        f"CFO_FIRST_RUN duplicated on second run:\n{contents2}"
+    )
 
 
 def test_main_force_recreates_only_web_service(tmp_path, stack_server) -> None:

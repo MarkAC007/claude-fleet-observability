@@ -113,9 +113,9 @@ def admin_session(live_url: str):
             page = ctx.new_page()
             page.goto(callback_url, wait_until="networkidle")
             cookies = ctx.cookies(live_url)
-            assert any(
-                c["name"] == "cfo_session" for c in cookies
-            ), f"cfo_session not set after login flow; cookies={cookies}"
+            assert any(c["name"] == "cfo_session" for c in cookies), (
+                f"cfo_session not set after login flow; cookies={cookies}"
+            )
             page.close()
 
             # M9.1: PgUserStore now persists OIDC users directly. The M9 workaround

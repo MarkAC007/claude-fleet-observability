@@ -28,9 +28,9 @@ def _compose() -> dict:
 
 
 def test_redaction_overlay_stub_file_exists():
-    assert (
-        OVERLAY_FILE.exists()
-    ), f"{OVERLAY_FILE} must ship as an empty stub so compose up works on first boot"
+    assert OVERLAY_FILE.exists(), (
+        f"{OVERLAY_FILE} must ship as an empty stub so compose up works on first boot"
+    )
     # File must parse as YAML.
     doc = yaml.safe_load(OVERLAY_FILE.read_text()) or {}
     assert isinstance(doc, dict)
@@ -68,9 +68,9 @@ def test_web_service_mounts_overlay_file_rw():
         (v for v in vols if "redaction-overlay.yaml" in v),
         None,
     )
-    assert (
-        mount is not None
-    ), "web must bind-mount redaction-overlay.yaml for apply to write"
+    assert mount is not None, (
+        "web must bind-mount redaction-overlay.yaml for apply to write"
+    )
     assert not mount.endswith(":ro"), f"web overlay mount must be RW; got {mount!r}"
 
 
@@ -80,9 +80,9 @@ def test_web_service_has_overlay_path_env():
     if isinstance(env, list):
         env = dict(e.split("=", 1) for e in env)
     val = env.get("CFO_REDACTION_OVERLAY_PATH", "")
-    assert (
-        "redaction-overlay.yaml" in val
-    ), f"web must set CFO_REDACTION_OVERLAY_PATH; got {val!r}"
+    assert "redaction-overlay.yaml" in val, (
+        f"web must set CFO_REDACTION_OVERLAY_PATH; got {val!r}"
+    )
 
 
 def test_web_service_does_not_bind_docker_socket():
@@ -91,18 +91,18 @@ def test_web_service_does_not_bind_docker_socket():
     web = cfg["services"]["web"]
     vols = web.get("volumes") or []
     for v in vols:
-        assert (
-            "docker.sock" not in v
-        ), f"web service must not bind the docker socket; offending mount: {v!r}"
+        assert "docker.sock" not in v, (
+            f"web service must not bind the docker socket; offending mount: {v!r}"
+        )
 
 
 def test_collector_still_internal_only():
     """Anti — collector is reached via the docker-compose network, not the host."""
     cfg = _compose()
     coll = cfg["services"]["otel-collector"]
-    assert (
-        "ports" not in coll
-    ), "otel-collector must not publish host ports; clients go via Caddy"
+    assert "ports" not in coll, (
+        "otel-collector must not publish host ports; clients go via Caddy"
+    )
 
 
 def test_base_collector_config_unchanged_processors():

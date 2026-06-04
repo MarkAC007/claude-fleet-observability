@@ -333,7 +333,7 @@ class PgAgentTokenStore:
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "UPDATE cc_agent_tokens SET last_seen_at = now() " "WHERE id = %s",
+                    "UPDATE cc_agent_tokens SET last_seen_at = now() WHERE id = %s",
                     (token_id,),
                 )
             conn.commit()
