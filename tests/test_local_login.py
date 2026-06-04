@@ -19,6 +19,11 @@ def client_admin_seeded(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_CLIENT_ID", "cfo-web")
     monkeypatch.setenv("CFO_OIDC_CLIENT_SECRET", "cfo-web-secret")
     monkeypatch.setenv("CFO_SESSION_SECRET", "test-session-secret")
+    # GH #85: CFO_COOKIE_SECURE=0 so cookies set by /auth/local survive the
+    # TestClient's plain-HTTP transport. Production deployments must NOT
+    # set this; the env-driven default (Secure=True when not in dev) is
+    # what blocks plaintext-HTTP cookie leakage in the wild.
+    monkeypatch.setenv("CFO_COOKIE_SECURE", "0")
     monkeypatch.setenv("CFO_BOOTSTRAP_ADMIN_EMAIL", "admin@example.com")
     monkeypatch.setenv("CFO_BOOTSTRAP_ADMIN_PASSWORD", "s3cret-1234")
     import importlib

@@ -14,6 +14,7 @@ audit_log pattern (before/after JSON) is identical.
 from __future__ import annotations
 
 import os
+import secrets
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -329,8 +330,9 @@ def _require_agent_bearer(request: Request) -> dict:
         raise HTTPException(401, detail="bearer token required")
     presented = auth[len("Bearer ") :]
 
+    # GH #85 / CFO-02 minor: same constant-time compare as agent_api.py.
     shared = os.environ.get("CFO_AGENT_TOKEN")
-    if shared and presented == shared:
+    if shared and secrets.compare_digest(presented, shared):
         return {"kind": "shared", "user": None, "token_id": None}
 
     store = get_agent_token_store()
