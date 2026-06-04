@@ -166,7 +166,7 @@ def test_team_resolves_multiple_members(store):
     scope predicate as IN-list members."""
     alice = store.find_by_email_normalized("alice@acme.com")
     store.update_team(alice.id, "engineering")
-    bob = store.insert(
+    store.insert(
         oidc_subject="sub-bob",
         email="bob@acme.com",
         email_normalized="bob@acme.com",
@@ -199,7 +199,7 @@ def test_user_and_team_intersect_to_and_semantics(store):
     operator means 'show me bob, scoped to engineering' — not 'bob OR
     anyone in engineering'. Intersect the identity sets."""
     alice = store.find_by_email_normalized("alice@acme.com")
-    bob = store.insert(
+    store.insert(
         oidc_subject="sub-bob",
         email="bob@acme.com",
         email_normalized="bob@acme.com",
