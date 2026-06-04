@@ -31,9 +31,9 @@ def test_script_is_single_file_under_bin():
     """Anti: bin/reconcile/ package would block MDM script-run workflows."""
     assert SCRIPT_PATH.exists(), "bin/reconcile-skills.py must exist"
     pkg_dir = REPO_ROOT / "bin" / "reconcile"
-    assert not pkg_dir.exists(), (
-        "bin/reconcile/ package forbidden — MDM workflows ship a single file"
-    )
+    assert (
+        not pkg_dir.exists()
+    ), "bin/reconcile/ package forbidden — MDM workflows ship a single file"
 
 
 def test_script_imports_are_stdlib_only():
@@ -41,8 +41,13 @@ def test_script_imports_are_stdlib_only():
     text = SCRIPT_PATH.read_text()
     tree = ast.parse(text)
     forbidden = {
-        "requests", "httpx", "aiohttp",
-        "yaml", "boto3", "pydantic", "fastapi",
+        "requests",
+        "httpx",
+        "aiohttp",
+        "yaml",
+        "boto3",
+        "pydantic",
+        "fastapi",
     }
     used: set[str] = set()
     for node in ast.walk(tree):
@@ -55,7 +60,9 @@ def test_script_imports_are_stdlib_only():
     bad = used & forbidden
     assert not bad, f"reconcile-skills.py imports forbidden module(s): {bad}"
     cfo_web_used = {n for n in used if n.startswith("cfo_web")}
-    assert not cfo_web_used, f"reconcile-skills.py must not import cfo_web.*: {cfo_web_used}"
+    assert (
+        not cfo_web_used
+    ), f"reconcile-skills.py must not import cfo_web.*: {cfo_web_used}"
 
 
 def test_script_runs_help_with_zero_exit():
@@ -78,7 +85,12 @@ def test_script_runs_help_with_zero_exit():
 
 
 class _FakeManifestServer:
-    def __init__(self, manifest_json: dict, content_map: dict[str, bytes], expect_bearer: str = "abc"):
+    def __init__(
+        self,
+        manifest_json: dict,
+        content_map: dict[str, bytes],
+        expect_bearer: str = "abc",
+    ):
         self.manifest_json = manifest_json
         self.content_map = content_map
         self.expect_bearer = expect_bearer
@@ -161,8 +173,18 @@ def _build_fixture():
                 "requirement": "mandatory",
                 "deprecated": False,
                 "files": [
-                    {"path": "SKILL.md", "sha256": _sha256(sec_md), "size_bytes": len(sec_md), "url": "/api/skills/content/security-review/1.0.0/SKILL.md"},
-                    {"path": "helper.sh", "sha256": _sha256(helper), "size_bytes": len(helper), "url": "/api/skills/content/security-review/1.0.0/helper.sh"},
+                    {
+                        "path": "SKILL.md",
+                        "sha256": _sha256(sec_md),
+                        "size_bytes": len(sec_md),
+                        "url": "/api/skills/content/security-review/1.0.0/SKILL.md",
+                    },
+                    {
+                        "path": "helper.sh",
+                        "sha256": _sha256(helper),
+                        "size_bytes": len(helper),
+                        "url": "/api/skills/content/security-review/1.0.0/helper.sh",
+                    },
                 ],
             },
             {
@@ -171,7 +193,12 @@ def _build_fixture():
                 "requirement": "mandatory",
                 "deprecated": False,
                 "files": [
-                    {"path": "SKILL.md", "sha256": _sha256(pr_md), "size_bytes": len(pr_md), "url": "/api/skills/content/pr-template/1.0.0/SKILL.md"},
+                    {
+                        "path": "SKILL.md",
+                        "sha256": _sha256(pr_md),
+                        "size_bytes": len(pr_md),
+                        "url": "/api/skills/content/pr-template/1.0.0/SKILL.md",
+                    },
                 ],
             },
         ],
@@ -196,10 +223,14 @@ def test_reconcile_adds_missing_skills(tmp_path):
     manifest, content = _build_fixture()
     with _FakeManifestServer(manifest, content) as srv:
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         assert r.returncode == 0, r.stderr
         assert (tmp_path / "security-review" / "SKILL.md").exists()
@@ -214,19 +245,27 @@ def test_reconcile_idempotent_second_run_is_noop(tmp_path):
     manifest, content = _build_fixture()
     with _FakeManifestServer(manifest, content) as srv:
         _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         # Snapshot.
         mtime_before = (tmp_path / "security-review" / "SKILL.md").stat().st_mtime
         time.sleep(0.05)
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         assert r.returncode == 0
         mtime_after = (tmp_path / "security-review" / "SKILL.md").stat().st_mtime
@@ -239,10 +278,14 @@ def test_reconcile_removes_owned_skill_dropped_from_manifest(tmp_path):
     # First run with full manifest.
     with _FakeManifestServer(manifest, content) as srv:
         _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
     assert (tmp_path / "pr-template").is_dir()
 
@@ -254,15 +297,19 @@ def test_reconcile_removes_owned_skill_dropped_from_manifest(tmp_path):
     }
     with _FakeManifestServer(manifest2, content) as srv:
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         assert r.returncode == 0
-    assert not (tmp_path / "pr-template").exists(), (
-        "owned skill dropped from manifest must be removed"
-    )
+    assert not (
+        tmp_path / "pr-template"
+    ).exists(), "owned skill dropped from manifest must be removed"
     # Still-owned skill kept.
     assert (tmp_path / "security-review").is_dir()
 
@@ -277,10 +324,14 @@ def test_reconcile_preserves_unowned_user_skills(tmp_path):
 
     with _FakeManifestServer(manifest, content) as srv:
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         assert r.returncode == 0
     # Personal skill is untouched.
@@ -292,10 +343,14 @@ def test_reconcile_dry_run_writes_nothing(tmp_path):
     manifest, content = _build_fixture()
     with _FakeManifestServer(manifest, content) as srv:
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
             "--dry-run",
         )
         assert r.returncode == 0
@@ -306,10 +361,14 @@ def test_reconcile_bad_token_exits_nonzero(tmp_path):
     manifest, content = _build_fixture()
     with _FakeManifestServer(manifest, content, expect_bearer="correct") as srv:
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "WRONG",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "WRONG",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         assert r.returncode != 0
 
@@ -321,10 +380,14 @@ def test_token_file_argument(tmp_path):
     tok_path.write_text("abc\n")
     with _FakeManifestServer(manifest, content) as srv:
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token-file", str(tok_path),
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path / "skills"),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token-file",
+            str(tok_path),
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path / "skills"),
         )
         assert r.returncode == 0, r.stderr
     assert (tmp_path / "skills" / "security-review" / "SKILL.md").exists()
@@ -335,20 +398,28 @@ def test_reconcile_handles_drift(tmp_path):
     manifest, content = _build_fixture()
     with _FakeManifestServer(manifest, content) as srv:
         _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         # Tamper with one file.
         skill_md = tmp_path / "security-review" / "SKILL.md"
         skill_md.write_text("TAMPERED")
         # Re-run.
         r = _run_script(
-            "--api-url", f"http://127.0.0.1:{srv.port}",
-            "--token", "abc",
-            "--account-uuid", "acc_xyz",
-            "--skills-dir", str(tmp_path),
+            "--api-url",
+            f"http://127.0.0.1:{srv.port}",
+            "--token",
+            "abc",
+            "--account-uuid",
+            "acc_xyz",
+            "--skills-dir",
+            str(tmp_path),
         )
         assert r.returncode == 0
     assert skill_md.read_text() != "TAMPERED"

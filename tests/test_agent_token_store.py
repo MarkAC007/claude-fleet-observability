@@ -41,15 +41,22 @@ def test_issue_claim_code_returns_plaintext_and_stores_hash():
     assert isinstance(code, str)
     # 8 chars from the safe base32 alphabet (no padding, no lowercase, ≥40 bits).
     assert len(code) == 8
-    assert re.fullmatch(rf"[{OTC_CHARSET}]+", code), (
-        f"OTC must be drawn from {OTC_CHARSET}, got {code!r}"
-    )
+    assert re.fullmatch(
+        rf"[{OTC_CHARSET}]+", code
+    ), f"OTC must be drawn from {OTC_CHARSET}, got {code!r}"
     rows = store._claim_rows  # internal — assert plaintext is not stored
     assert len(rows) == 1
     row = next(iter(rows.values()))
     assert row.code_hash == _sha(code)
-    for field in ("user_id", "code_hash", "expires_at", "claimed_at",
-                  "machine_id", "machine_name", "issued_at"):
+    for field in (
+        "user_id",
+        "code_hash",
+        "expires_at",
+        "claimed_at",
+        "machine_id",
+        "machine_name",
+        "issued_at",
+    ):
         val = getattr(row, field)
         assert val != code, f"plaintext OTC must not leak into row.{field}"
 
@@ -58,7 +65,9 @@ def test_consume_claim_code_mints_token_and_marks_otc_claimed():
     store = InMemoryAgentTokenStore()
     code = store.issue_claim_code(user_id=42, ttl_seconds=600)
     user_id, token = store.consume_claim_code(
-        code=code, machine_id="mach-A", machine_name="alice's mbp",
+        code=code,
+        machine_id="mach-A",
+        machine_name="alice's mbp",
     )
     assert user_id == 42
     assert isinstance(token, str)
@@ -109,7 +118,9 @@ def test_lookup_token_round_trip():
     store = InMemoryAgentTokenStore()
     code = store.issue_claim_code(user_id=42, ttl_seconds=600)
     _, token = store.consume_claim_code(
-        code=code, machine_id="mach-A", machine_name="alice's mbp",
+        code=code,
+        machine_id="mach-A",
+        machine_name="alice's mbp",
     )
     row = store.lookup_token(token)
     assert row is not None
@@ -162,8 +173,8 @@ def test_otc_charset_is_unambiguous_base32():
     8 chars give ≥ 2^39 values — ample for a 10-minute single-use code."""
     # 31^8 ≈ 8.5e11 ≈ 2^39.6 — meets the threshold.
     assert len(OTC_CHARSET) >= 31
-    assert len(OTC_CHARSET) ** OTC_LEN >= 2 ** 39
+    assert len(OTC_CHARSET) ** OTC_LEN >= 2**39
     for forbidden in ("0", "O", "1", "I", "l"):
-        assert forbidden not in OTC_CHARSET, (
-            f"OTC charset must not contain ambiguous symbol {forbidden!r}"
-        )
+        assert (
+            forbidden not in OTC_CHARSET
+        ), f"OTC charset must not contain ambiguous symbol {forbidden!r}"

@@ -26,6 +26,7 @@ def app_with_traces(monkeypatch) -> FastAPI:
     # Reload the module so the @router-decorator evaluators re-read the env if
     # any module-level capture happens.
     import cfo_web.traces_api as ta
+
     reload(ta)
     app = FastAPI()
     app.include_router(ta.router)
@@ -49,6 +50,7 @@ def _traces_payload(durations: list[int]) -> dict:
 def test_returns_404_when_flag_unset(monkeypatch) -> None:
     monkeypatch.delenv("CFO_TRACES_ENABLED", raising=False)
     import cfo_web.traces_api as ta
+
     reload(ta)
     app = FastAPI()
     app.include_router(ta.router)
@@ -63,6 +65,7 @@ def test_returns_404_when_flag_unset(monkeypatch) -> None:
 def test_returns_404_when_flag_is_false(monkeypatch) -> None:
     monkeypatch.setenv("CFO_TRACES_ENABLED", "false")
     import cfo_web.traces_api as ta
+
     reload(ta)
     app = FastAPI()
     app.include_router(ta.router)

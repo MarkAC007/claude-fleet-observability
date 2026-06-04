@@ -19,7 +19,6 @@ import sys
 from pathlib import Path
 
 
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCTOR = REPO_ROOT / "doctor.py"
 
@@ -60,9 +59,9 @@ def _find_free_port() -> int:
 def test_doctor_script_exists_and_is_python() -> None:
     assert DOCTOR.exists(), "doctor.py must live at repo root"
     first_line = DOCTOR.read_text().splitlines()[0]
-    assert first_line.startswith("#!/usr/bin/env python3"), (
-        f"doctor.py needs a python3 shebang, got: {first_line!r}"
-    )
+    assert first_line.startswith(
+        "#!/usr/bin/env python3"
+    ), f"doctor.py needs a python3 shebang, got: {first_line!r}"
 
 
 def test_doctor_imports_are_stdlib_only() -> None:
@@ -76,9 +75,7 @@ def test_doctor_imports_are_stdlib_only() -> None:
             if node.module:
                 imported.add(node.module.split(".")[0])
     # Strip the dotted-suffix variants down to their root for the comparison
-    forbidden = {
-        name for name in imported if name not in STDLIB_ALLOWLIST
-    }
+    forbidden = {name for name in imported if name not in STDLIB_ALLOWLIST}
     assert not forbidden, (
         f"doctor.py imports non-allowlist modules: {sorted(forbidden)}. "
         "If a new stdlib module is genuinely needed, expand "

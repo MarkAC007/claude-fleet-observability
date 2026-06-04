@@ -24,7 +24,9 @@ def query_slow_interactions(tempo_url: str, limit: int = 20) -> list[dict]:
         "limit": str(limit),
     }
     try:
-        resp = httpx.get(f"{tempo_url.rstrip('/')}/api/search", params=params, timeout=5.0)
+        resp = httpx.get(
+            f"{tempo_url.rstrip('/')}/api/search", params=params, timeout=5.0
+        )
     except httpx.ConnectError:
         return []
     resp.raise_for_status()

@@ -18,16 +18,21 @@ def token_file(tmp_path, monkeypatch):
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.delenv("APPDATA", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
     f = tmp_path / ".config" / "cc-agent" / "token"
     f.parent.mkdir(parents=True)
-    f.write_text(json.dumps({
-        "token": "t-abc",
-        "machine_id": "mach-A",
-        "machine_name": "alice",
-        "api_url": "http://127.0.0.1:1",  # placeholder; the test overrides
-        "issued_at": "2026-01-01T00:00:00+00:00",
-    }))
+    f.write_text(
+        json.dumps(
+            {
+                "token": "t-abc",
+                "machine_id": "mach-A",
+                "machine_name": "alice",
+                "api_url": "http://127.0.0.1:1",  # placeholder; the test overrides
+                "issued_at": "2026-01-01T00:00:00+00:00",
+            }
+        )
+    )
     return f
 
 
@@ -37,6 +42,7 @@ def test_run_calls_reconcile_once(token_file, tmp_path, monkeypatch):
     def fake_run_once(ctx):
         calls.append(ctx.api_url)
         from cc_agent.reconcile import ReconcileResult
+
         return ReconcileResult(changes_count=0)
 
     monkeypatch.setattr("cc_agent.reconcile.run_once", fake_run_once)

@@ -82,12 +82,8 @@ def scope_to_filter(spec: "FilterSpec", ctx: AuthCtx) -> "FilterSpec":
         return spec
     if spec.team_filter is not None:
         in_resolved_team = (
-            ctx.account_uuid is not None
-            and ctx.account_uuid in spec.account_uuids
-        ) or (
-            ctx.enduser_id is not None
-            and ctx.enduser_id in spec.enduser_ids
-        )
+            ctx.account_uuid is not None and ctx.account_uuid in spec.account_uuids
+        ) or (ctx.enduser_id is not None and ctx.enduser_id in spec.enduser_ids)
         if not in_resolved_team:
             spec.deny_all = True
             spec.account_uuids = []

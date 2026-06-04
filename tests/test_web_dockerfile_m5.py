@@ -39,6 +39,6 @@ def test_dockerfile_keeps_glob_for_py_modules():
     prefix shifted from cfo_web/ to web/cfo_web/ when the build context
     moved to the repo root)."""
     text = _text()
-    assert re.search(r"COPY\s+\S*cfo_web/\*\.py", text), (
-        "Dockerfile must keep glob COPY for cfo_web/*.py modules"
-    )
+    assert re.search(
+        r"COPY\s+\S*cfo_web/\*\.py", text
+    ), "Dockerfile must keep glob COPY for cfo_web/*.py modules"

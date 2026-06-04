@@ -53,6 +53,7 @@ def test_admin_uses_list_users_not_private_rows():
 
     class _StoreWithoutRows:
         """Implements the list_users protocol method only — no `_rows`."""
+
         def __init__(self, users):
             self._users = users
 

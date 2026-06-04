@@ -139,7 +139,7 @@ def skills(
     total_sql = (
         "SELECT uniqExact(LogAttributes['skill.name']) AS n "
         "FROM cfo.claude_events"
-        + total_sql[len(_BASE_SKILL):]
+        + total_sql[len(_BASE_SKILL) :]
         + " AND LogAttributes['skill.name'] != ''"
     )
     total_rows = ch.execute(total_sql, total_params)

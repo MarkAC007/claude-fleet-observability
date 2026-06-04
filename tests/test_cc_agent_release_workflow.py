@@ -19,7 +19,12 @@ from pathlib import Path
 import yaml
 
 
-WF = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "cc-agent-release.yml"
+WF = (
+    Path(__file__).resolve().parent.parent
+    / ".github"
+    / "workflows"
+    / "cc-agent-release.yml"
+)
 
 
 def _load() -> dict:
@@ -45,18 +50,20 @@ def test_trigger_pattern_is_cc_agent_versioned():
 def test_id_token_write_permission():
     data = _load()
     perms = data.get("permissions") or {}
-    assert perms.get("id-token") == "write", (
-        "release workflow needs id-token: write for keyless cosign OIDC"
-    )
-    assert perms.get("contents") == "write", (
-        "release workflow needs contents: write for gh release upload"
-    )
+    assert (
+        perms.get("id-token") == "write"
+    ), "release workflow needs id-token: write for keyless cosign OIDC"
+    assert (
+        perms.get("contents") == "write"
+    ), "release workflow needs contents: write for gh release upload"
 
 
 def test_matrix_covers_four_platforms():
     data = _load()
     jobs = data.get("jobs", {})
-    build_job = next((j for j in jobs.values() if "matrix" in (j.get("strategy") or {})), None)
+    build_job = next(
+        (j for j in jobs.values() if "matrix" in (j.get("strategy") or {})), None
+    )
     assert build_job, "no matrixed job in release workflow"
     matrix = build_job["strategy"]["matrix"]
     runs_on = matrix.get("os") or matrix.get("runs-on") or matrix.get("runs_on") or []
@@ -93,8 +100,6 @@ def test_cosign_verify_before_upload():
 
 def test_cosign_sign_step_present():
     text = WF.read_text()
-    assert "cosign sign-blob" in text, (
-        "release workflow must call cosign sign-blob"
-    )
+    assert "cosign sign-blob" in text, "release workflow must call cosign sign-blob"
     assert "--yes" in text, "cosign sign-blob needs --yes (non-interactive)"
     assert "verify-blob" in text, "release workflow must include cosign verify-blob"

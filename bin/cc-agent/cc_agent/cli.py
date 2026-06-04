@@ -35,10 +35,14 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd")
 
     # connect
-    p_connect = sub.add_parser("connect", help="Claim an OTC and write the bearer to disk.")
+    p_connect = sub.add_parser(
+        "connect", help="Claim an OTC and write the bearer to disk."
+    )
     p_connect.add_argument("--api-url", required=True)
     p_connect.add_argument("--code", required=True)
-    p_connect.add_argument("--name", default=None, help="Optional machine name (display only).")
+    p_connect.add_argument(
+        "--name", default=None, help="Optional machine name (display only)."
+    )
 
     # run
     p_run = sub.add_parser("run", help="Run one reconcile cycle and exit.")
@@ -46,7 +50,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--skills-dir", default=None)
 
     # daemon
-    p_daemon = sub.add_parser("daemon", help="Run the reconcile loop forever (default).")
+    p_daemon = sub.add_parser(
+        "daemon", help="Run the reconcile loop forever (default)."
+    )
     p_daemon.add_argument("--api-url", default=None)
     p_daemon.add_argument("--skills-dir", default=None)
     p_daemon.add_argument("--interval", type=float, default=300.0)
@@ -57,7 +63,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_update.add_argument("--dry-run", action="store_true")
 
     # backfill
-    p_backfill = sub.add_parser("backfill", help="Ship local Claude Code JSONL to OTLP.")
+    p_backfill = sub.add_parser(
+        "backfill", help="Ship local Claude Code JSONL to OTLP."
+    )
     p_backfill.add_argument("--otlp-url", default="http://localhost:4318/v1/logs")
     p_backfill.add_argument("--otlp-token", default=None)
 

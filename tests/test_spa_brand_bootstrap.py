@@ -29,9 +29,9 @@ def test_index_html_loads_bootstrap_not_main():
     assert "bootstrap.ts" in html, "index.html must reference bootstrap.ts"
     # main.tsx must NOT be loaded directly by index.html — bootstrap dynamically
     # imports it.
-    assert "src/main.tsx" not in html, (
-        "index.html must NOT load /src/main.tsx directly; bootstrap.ts owns the import"
-    )
+    assert (
+        "src/main.tsx" not in html
+    ), "index.html must NOT load /src/main.tsx directly; bootstrap.ts owns the import"
 
 
 def test_bootstrap_ts_exists_and_fetches_brand_before_importing_main():
@@ -54,9 +54,9 @@ def test_bootstrap_ts_exists_and_fetches_brand_before_importing_main():
             import_idx = idx
             break
     assert import_idx >= 0, "bootstrap.ts must dynamically import main"
-    assert fetch_idx < import_idx, (
-        "bootstrap.ts must fetch /api/brand BEFORE importing main (no flash-of-unbranded)"
-    )
+    assert (
+        fetch_idx < import_idx
+    ), "bootstrap.ts must fetch /api/brand BEFORE importing main (no flash-of-unbranded)"
 
 
 def test_bootstrap_ts_applies_css_variables():

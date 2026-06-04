@@ -45,7 +45,11 @@ def _otlp_log(user_id: str, idx: int) -> dict:
     return {
         "resourceLogs": [
             {
-                "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "claude-code"}}]},
+                "resource": {
+                    "attributes": [
+                        {"key": "service.name", "value": {"stringValue": "claude-code"}}
+                    ]
+                },
                 "scopeLogs": [
                     {
                         "scope": {"name": "com.anthropic.claude_code"},
@@ -55,10 +59,22 @@ def _otlp_log(user_id: str, idx: int) -> dict:
                                 "severityNumber": 9,
                                 "body": {"stringValue": f"outage-replay-{idx}"},
                                 "attributes": [
-                                    {"key": "event.name", "value": {"stringValue": "user_prompt"}},
-                                    {"key": "user.id", "value": {"stringValue": user_id}},
-                                    {"key": "session.id", "value": {"stringValue": f"sess-{user_id}"}},
-                                    {"key": "outage_idx", "value": {"intValue": str(idx)}},
+                                    {
+                                        "key": "event.name",
+                                        "value": {"stringValue": "user_prompt"},
+                                    },
+                                    {
+                                        "key": "user.id",
+                                        "value": {"stringValue": user_id},
+                                    },
+                                    {
+                                        "key": "session.id",
+                                        "value": {"stringValue": f"sess-{user_id}"},
+                                    },
+                                    {
+                                        "key": "outage_idx",
+                                        "value": {"intValue": str(idx)},
+                                    },
                                 ],
                             }
                         ],
@@ -71,6 +87,7 @@ def _otlp_log(user_id: str, idx: int) -> dict:
 
 def _send(payload: dict, timeout: float = 5.0):
     import os as _os
+
     token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     req = urllib.request.Request(
         "http://localhost:7780/v1/logs",
@@ -94,8 +111,20 @@ def _send(payload: dict, timeout: float = 5.0):
 def _ch_query(sql: str) -> str:
     out = subprocess.run(
         [
-            "docker", "compose", "exec", "-T", "clickhouse",
-            "clickhouse-client", "--user", "cfo", "--password", "cfo", "--database", "cfo", "--query", sql,
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "clickhouse",
+            "clickhouse-client",
+            "--user",
+            "cfo",
+            "--password",
+            "cfo",
+            "--database",
+            "cfo",
+            "--query",
+            sql,
         ],
         cwd=REPO,
         check=True,
@@ -111,7 +140,9 @@ def test_synthetic_client_buffers_on_collector_down():
     N = 5
 
     # 1) collector down → all sends should fail with a 5xx / connection error.
-    subprocess.run(["docker", "compose", "stop", "otel-collector"], cwd=REPO, check=True)
+    subprocess.run(
+        ["docker", "compose", "stop", "otel-collector"], cwd=REPO, check=True
+    )
     time.sleep(2)
 
     buffered: list[dict] = []
@@ -120,13 +151,15 @@ def test_synthetic_client_buffers_on_collector_down():
         payload = _otlp_log(user_id, idx)
         status, _ = _send(payload, timeout=3.0)
         # Caddy returns 502 with collector down; treat any non-2xx as buffer-it.
-        assert status is None or status >= 500, (
-            f"with collector down, expected 5xx/error; got {status} for idx={idx}"
-        )
+        assert (
+            status is None or status >= 500
+        ), f"with collector down, expected 5xx/error; got {status} for idx={idx}"
         buffered.append(payload)
 
     # 2) bring collector back, replay buffer.
-    subprocess.run(["docker", "compose", "start", "otel-collector"], cwd=REPO, check=True)
+    subprocess.run(
+        ["docker", "compose", "start", "otel-collector"], cwd=REPO, check=True
+    )
     _wait_healthz("http://localhost:7780/healthz", timeout=30)
     # Collector needs a beat to bind OTLP receivers.
     time.sleep(5)

@@ -27,13 +27,37 @@ def seeded_audit_store():
     audit_mod.set_audit_log_store(store)
     base = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
     seed = [
-        dict(actor_user_id=1, action="brand.update", target_type="brand", target_id="1"),
-        dict(actor_user_id=2, action="mcp_allowlist.create", target_type="mcp", target_id="ctx7"),
-        dict(actor_user_id=2, action="mcp_allowlist.set_allowed", target_type="mcp", target_id="ctx7",
-             before_json={"allowed": True}, after_json={"allowed": False}),
-        dict(actor_user_id=1, action="skills_registry.approve", target_type="skill", target_id="x"),
-        dict(actor_user_id=1, action="users.role_change", target_type="user", target_id="9",
-             before_json={"role": "member"}, after_json={"role": "admin"}),
+        dict(
+            actor_user_id=1, action="brand.update", target_type="brand", target_id="1"
+        ),
+        dict(
+            actor_user_id=2,
+            action="mcp_allowlist.create",
+            target_type="mcp",
+            target_id="ctx7",
+        ),
+        dict(
+            actor_user_id=2,
+            action="mcp_allowlist.set_allowed",
+            target_type="mcp",
+            target_id="ctx7",
+            before_json={"allowed": True},
+            after_json={"allowed": False},
+        ),
+        dict(
+            actor_user_id=1,
+            action="skills_registry.approve",
+            target_type="skill",
+            target_id="x",
+        ),
+        dict(
+            actor_user_id=1,
+            action="users.role_change",
+            target_type="user",
+            target_id="9",
+            before_json={"role": "member"},
+            after_json={"role": "admin"},
+        ),
     ]
     for i, kw in enumerate(seed):
         store.append(**kw)
@@ -81,7 +105,9 @@ def test_audit_log_filter_by_action_prefix(seeded_audit_store, admin_headers):
 
 def test_audit_log_filter_by_target(seeded_audit_store, admin_headers):
     with TestClient(app) as c:
-        r = c.get("/api/audit-log?target_type=mcp&target_id=ctx7", headers=admin_headers)
+        r = c.get(
+            "/api/audit-log?target_type=mcp&target_id=ctx7", headers=admin_headers
+        )
     body = r.json()
     assert body["total"] == 2
 
@@ -116,7 +142,9 @@ def test_audit_log_unknown_query_key_is_422(seeded_audit_store, admin_headers):
 
 def test_audit_log_filters_echoed_in_response(seeded_audit_store, admin_headers):
     with TestClient(app) as c:
-        r = c.get("/api/audit-log?actor_user_id=1&action_prefix=brand.", headers=admin_headers)
+        r = c.get(
+            "/api/audit-log?actor_user_id=1&action_prefix=brand.", headers=admin_headers
+        )
     body = r.json()
     assert body["filters"]["actor_user_id"] == 1
     assert body["filters"]["action_prefix"] == "brand."

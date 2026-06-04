@@ -222,7 +222,8 @@ def test_user_not_in_team_deny_all(store):
     store.update_team(alice.id, "engineering")
     # Carol is in no team. Asking carol+engineering = empty intersection.
     spec = parse_query(
-        {"user": "carol@acme.com", "team": "engineering"}, store=store,
+        {"user": "carol@acme.com", "team": "engineering"},
+        store=store,
     )
     assert spec.deny_all is True
 

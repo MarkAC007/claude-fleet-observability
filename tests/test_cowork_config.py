@@ -49,7 +49,12 @@ def test_admin_gets_four_cowork_strings(client):
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert set(body.keys()) == {"endpoint", "protocol", "headers", "resource_attributes"}
+    assert set(body.keys()) == {
+        "endpoint",
+        "protocol",
+        "headers",
+        "resource_attributes",
+    }
     assert body["endpoint"] == "https://otel.acme.com"
     assert body["protocol"] == "http/json"
     assert body["headers"] == "Authorization=Bearer cowork-secret"
@@ -76,9 +81,9 @@ def test_resource_attributes_omits_team(client):
         headers={"X-Auth-Role": "admin"},
     )
     ra = resp.json()["resource_attributes"].lower()
-    assert "team" not in ra, (
-        f"Cowork OTEL_RESOURCE_ATTRIBUTES must NOT contain 'team'; got: {ra!r}"
-    )
+    assert (
+        "team" not in ra
+    ), f"Cowork OTEL_RESOURCE_ATTRIBUTES must NOT contain 'team'; got: {ra!r}"
 
 
 def test_member_403(client):

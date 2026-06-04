@@ -42,7 +42,9 @@ def _make_logger() -> logging.Logger:
     path = log_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     handler = logging.handlers.RotatingFileHandler(
-        path, maxBytes=_LOG_BYTES, backupCount=_LOG_BACKUPS,
+        path,
+        maxBytes=_LOG_BYTES,
+        backupCount=_LOG_BACKUPS,
     )
     handler.setFormatter(
         logging.Formatter("%(asctime)s %(levelname)s %(message)s"),
@@ -69,13 +71,15 @@ def run(*, api_url: Optional[str], skills_dir: Optional[str], interval: float) -
                 log.info(line)
             log.info(
                 "reconciled changes=%d removed=%d",
-                result.changes_count, len(result.removed),
+                result.changes_count,
+                len(result.removed),
             )
         except reconcile.ReconcileUnauthorised:
             consecutive_401 += 1
             log.warning(
                 "401 from manifest endpoint (streak=%d/%d)",
-                consecutive_401, _MAX_401_STREAK,
+                consecutive_401,
+                _MAX_401_STREAK,
             )
             if consecutive_401 >= _MAX_401_STREAK:
                 log.error("daemon exiting — bearer revoked or invalid")

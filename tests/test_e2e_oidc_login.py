@@ -108,9 +108,9 @@ def test_otlp_ingest_path_bypasses_dashboard_oidc():
     # The response is from the collector, NOT from Caddy's dashboard OIDC
     # gate. Caddy's gate sets a redirect to /auth/login; the collector
     # returns a plain 401.
-    assert "Location" not in r.headers or "/auth/login" not in r.headers.get("Location", ""), (
-        "OTLP 401 must come from the collector, not the dashboard OIDC redirect"
-    )
+    assert "Location" not in r.headers or "/auth/login" not in r.headers.get(
+        "Location", ""
+    ), "OTLP 401 must come from the collector, not the dashboard OIDC redirect"
 
 
 def test_otlp_ingest_with_bearer_token_is_accepted():
@@ -118,6 +118,7 @@ def test_otlp_ingest_with_bearer_token_is_accepted():
     Authorization: Bearer header must reach the collector and be
     accepted (200, or 400/415 if the body is empty — but never 401)."""
     import os as _os
+
     token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     r = httpx.post(
         f"{BASE}/v1/logs",
@@ -165,9 +166,9 @@ def test_full_oidc_login_flow_creates_user_and_session():
             check=False,
         )
         loc = out.stdout.strip()
-        assert loc.startswith("http://localhost:7780/auth/callback"), (
-            f"unexpected authorize redirect: stdout={out.stdout!r} stderr={out.stderr!r}"
-        )
+        assert loc.startswith(
+            "http://localhost:7780/auth/callback"
+        ), f"unexpected authorize redirect: stdout={out.stdout!r} stderr={out.stderr!r}"
 
         # Step 3: GET the callback — uses the state cookie set in step 1.
         callback_path = loc.replace("http://localhost:7780", "")

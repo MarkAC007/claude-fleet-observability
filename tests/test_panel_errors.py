@@ -27,6 +27,7 @@ def test_returns_recent_items_with_full_attrs():
             "status_code": "429",
         },
     ]
+
     # Route by SQL fingerprint AND assert the event_names filter so a
     # regression that drops `event_names=["api_error"]` from one of the
     # four queries fails the test instead of silently falling through to

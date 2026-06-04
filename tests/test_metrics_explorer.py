@@ -17,6 +17,7 @@ def client(monkeypatch):
     monkeypatch.delenv("CFO_DB_DSN", raising=False)
     import importlib
     import cfo_web.app as app_mod
+
     importlib.reload(app_mod)
     return TestClient(app_mod.app)
 
@@ -116,7 +117,10 @@ def test_metrics_lookup_rejects_promql_injection(client):
                 params={"name": bad},
                 headers={"X-Auth-Role": "admin"},
             )
-            assert r.status_code in (400, 422), f"input {bad!r} should be 400 or 422, got {r.status_code}"
+            assert r.status_code in (
+                400,
+                422,
+            ), f"input {bad!r} should be 400 or 422, got {r.status_code}"
     assert fake.instant_calls == []
 
 
@@ -175,4 +179,6 @@ def test_filters_hosts_rejects_non_admin(client):
                 "/api/filters/hosts",
                 headers={"X-Auth-Role": role},
             )
-            assert r.status_code == 403, f"role={role!r} should be 403, got {r.status_code}"
+            assert (
+                r.status_code == 403
+            ), f"role={role!r} should be 403, got {r.status_code}"

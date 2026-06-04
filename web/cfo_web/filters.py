@@ -153,12 +153,8 @@ def parse_query(
     #
     # When only one is given, use it directly.
     if spec.team_filter and (user_account_uuids or user_enduser_ids):
-        spec.account_uuids = [
-            a for a in user_account_uuids if a in team_account_uuids
-        ]
-        spec.enduser_ids = [
-            e for e in user_enduser_ids if e in team_enduser_ids
-        ]
+        spec.account_uuids = [a for a in user_account_uuids if a in team_account_uuids]
+        spec.enduser_ids = [e for e in user_enduser_ids if e in team_enduser_ids]
         if not spec.account_uuids and not spec.enduser_ids:
             # Empty intersection means no users match both filters.
             spec.deny_all = True

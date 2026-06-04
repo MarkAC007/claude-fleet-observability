@@ -8,7 +8,12 @@ from pathlib import Path
 
 ROOT = (
     Path(__file__).resolve().parent.parent
-    / "web" / "cfo_web" / "ui" / "src" / "routes" / "__root.tsx"
+    / "web"
+    / "cfo_web"
+    / "ui"
+    / "src"
+    / "routes"
+    / "__root.tsx"
 )
 
 

@@ -83,9 +83,9 @@ def test_windows_install_script_rejects_legacy_programdata_path(client):
     """Anti — REFERENCES §3 deprecates `C:\\ProgramData\\…` as of v2.1.75."""
     resp = _get(client, "windows")
     txt = resp.text
-    assert r"C:\ProgramData\ClaudeCode" not in txt, (
-        "deprecated ProgramData path must not appear in install scripts"
-    )
+    assert (
+        r"C:\ProgramData\ClaudeCode" not in txt
+    ), "deprecated ProgramData path must not appear in install scripts"
 
 
 def test_macos_content_type_is_shell(client):

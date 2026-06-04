@@ -58,9 +58,13 @@ def generate_events(*, seed: int, count: int = 200) -> list[dict]:
         attributes: dict[str, Any] = {
             "event.name": evt,
             "session.id": f"sess-{rng.randint(1, 50)}",
-            "tool_name": rng.choice(_TOOL_NAMES) if evt in {"tool_result", "tool_decision"} else "",
+            "tool_name": rng.choice(_TOOL_NAMES)
+            if evt in {"tool_result", "tool_decision"}
+            else "",
             "duration_ms": str(rng.randint(20, 1500)) if evt == "tool_result" else "",
-            "decision": rng.choice(["accept", "reject"]) if evt == "tool_decision" else "",
+            "decision": rng.choice(["accept", "reject"])
+            if evt == "tool_decision"
+            else "",
         }
         resources: dict[str, str] = {
             "service.name": "claude-code",
@@ -134,9 +138,7 @@ def seed_clickhouse(events: list[dict], *, url: str | None = None) -> int:
 
     import httpx
 
-    url = url or os.environ.get(
-        "CFO_CH_URL", "http://localhost:8123/?database=cfo"
-    )
+    url = url or os.environ.get("CFO_CH_URL", "http://localhost:8123/?database=cfo")
     auth = (
         os.environ.get("CFO_CH_USER", "cfo"),
         os.environ.get("CFO_CH_PASSWORD", "cfo"),
@@ -167,9 +169,7 @@ def seed_clickhouse(events: list[dict], *, url: str | None = None) -> int:
             },
         }
         lines.append(json.dumps(body))
-    payload = (
-        "INSERT INTO cfo.claude_events FORMAT JSONEachRow\n" + "\n".join(lines)
-    )
+    payload = "INSERT INTO cfo.claude_events FORMAT JSONEachRow\n" + "\n".join(lines)
     with httpx.Client(timeout=30.0) as client:
         r = client.post(url, content=payload, auth=auth)
         r.raise_for_status()
@@ -188,9 +188,7 @@ def seed_prometheus(metrics: list[dict], *, textfile_dir: Path | None = None) ->
         if name not in seen_types:
             lines.append(f"# TYPE {name} counter")
             seen_types.add(name)
-        label_str = ",".join(
-            f'{k}="{v}"' for k, v in m["labels"].items()
-        )
+        label_str = ",".join(f'{k}="{v}"' for k, v in m["labels"].items())
         lines.append(f"{name}{{{label_str}}} {m['value']}")
     out.write_text("\n".join(lines) + "\n")
     return out

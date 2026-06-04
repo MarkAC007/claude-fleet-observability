@@ -36,7 +36,9 @@ def _wait_for_healthz(port: int = 7780, timeout: float = 30.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(f"http://localhost:{port}/healthz", timeout=2) as r:
+            with urllib.request.urlopen(
+                f"http://localhost:{port}/healthz", timeout=2
+            ) as r:
                 if r.status == 200:
                     return
         except (urllib.error.URLError, ConnectionError):
@@ -47,9 +49,22 @@ def _wait_for_healthz(port: int = 7780, timeout: float = 30.0) -> None:
 
 def _docker_exec_psql(cmd: str) -> str:
     r = subprocess.run(
-        ["docker", "exec", "cfo-postgres",
-         "psql", "-U", "cfo", "-d", "cfo", "-tA", "-c", cmd],
-        capture_output=True, text=True, timeout=20,
+        [
+            "docker",
+            "exec",
+            "cfo-postgres",
+            "psql",
+            "-U",
+            "cfo",
+            "-d",
+            "cfo",
+            "-tA",
+            "-c",
+            cmd,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=20,
     )
     return r.stdout.strip()
 
@@ -85,6 +100,7 @@ def test_skills_end_to_end(tmp_path):
 
     # POST to /auth/local
     import urllib.parse
+
     data = urllib.parse.urlencode(
         {"email": admin_email, "password": admin_password}
     ).encode("utf-8")
@@ -121,12 +137,21 @@ def test_skills_end_to_end(tmp_path):
     # Run the reconcile script against the live endpoint.
     skills_dir = tmp_path / "skills"
     r = subprocess.run(
-        [sys.executable, str(SCRIPT),
-         "--api-url", base,
-         "--token", agent_token,
-         "--account-uuid", "acc_NEVER_SEEN",
-         "--skills-dir", str(skills_dir)],
-        capture_output=True, text=True, timeout=30,
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--api-url",
+            base,
+            "--token",
+            agent_token,
+            "--account-uuid",
+            "acc_NEVER_SEEN",
+            "--skills-dir",
+            str(skills_dir),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert r.returncode == 0, r.stderr
     assert (skills_dir / "security-review" / "SKILL.md").exists()

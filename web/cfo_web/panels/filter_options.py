@@ -21,13 +21,25 @@ def filter_options(
         if ctx.account_uuid:
             team = teams_by_account_uuid.get(ctx.account_uuid)
             return {
-                "users": [{"key": ctx.account_uuid, "label": ctx.account_uuid, "kind": "account_uuid"}],
+                "users": [
+                    {
+                        "key": ctx.account_uuid,
+                        "label": ctx.account_uuid,
+                        "kind": "account_uuid",
+                    }
+                ],
                 "teams": [team] if team else [],
             }
         if ctx.enduser_id:
             team = teams_by_enduser_id.get(ctx.enduser_id)
             return {
-                "users": [{"key": ctx.enduser_id, "label": ctx.enduser_id, "kind": "enduser_id"}],
+                "users": [
+                    {
+                        "key": ctx.enduser_id,
+                        "label": ctx.enduser_id,
+                        "kind": "enduser_id",
+                    }
+                ],
                 "teams": [team] if team else [],
             }
         return {"users": [], "teams": []}
@@ -41,7 +53,9 @@ def filter_options(
     for row in store.list_users():
         if row.account_uuid:
             label = row.display_name or row.account_uuid
-            users.append({"key": row.account_uuid, "label": label, "kind": "account_uuid"})
+            users.append(
+                {"key": row.account_uuid, "label": label, "kind": "account_uuid"}
+            )
             team = teams_by_account_uuid.get(row.account_uuid)
             if team:
                 teams.add(team)

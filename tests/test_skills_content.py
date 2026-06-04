@@ -3,7 +3,6 @@
 Streams a file out of `skill-bundle/`. Same bearer auth as manifest.
 """
 
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,6 +10,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture(autouse=True)
 def _reset(monkeypatch):
     from cfo_web import skills_store
+
     skills_store.set_skills_store(skills_store.InMemorySkillsRegistryStore())
     skills_store.set_optins_store(skills_store.InMemorySkillOptinsStore())
     yield
@@ -37,6 +37,7 @@ def client(monkeypatch, bundle):
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", str(bundle))
     monkeypatch.setenv("CFO_AGENT_TOKEN", "test-agent-token")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -46,11 +47,17 @@ def _bearer():
 
 def _register(skill_name="security-review", version="1.0.0"):
     from cfo_web.skills_store import get_skills_store
+
     get_skills_store().upsert_bundled(
-        name=skill_name, version=version, requirement="mandatory",
-        description="", manifest_json={"files": [
-            {"path": "SKILL.md", "sha256": "ignored", "size_bytes": 0},
-        ]},
+        name=skill_name,
+        version=version,
+        requirement="mandatory",
+        description="",
+        manifest_json={
+            "files": [
+                {"path": "SKILL.md", "sha256": "ignored", "size_bytes": 0},
+            ]
+        },
     )
 
 

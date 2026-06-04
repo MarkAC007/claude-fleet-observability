@@ -35,9 +35,9 @@ def _emit(tmp_path: Path) -> dict:
         cwd=tmp_path,
         timeout=10,
     )
-    assert result.returncode == 0, (
-        f"overrides with-tempo failed: stdout={result.stdout!r} stderr={result.stderr!r}"
-    )
+    assert (
+        result.returncode == 0
+    ), f"overrides with-tempo failed: stdout={result.stdout!r} stderr={result.stderr!r}"
     overlay_path = tmp_path / "compose.with-tempo.yaml"
     assert overlay_path.exists(), f"{overlay_path} not emitted"
     return yaml.safe_load(overlay_path.read_text())
@@ -48,9 +48,9 @@ def test_tempo_command_points_at_mounted_config(tmp_path: Path) -> None:
     tempo = cfg["services"]["tempo"]
     command = tempo["command"]
     joined = " ".join(command) if isinstance(command, list) else str(command)
-    assert "-config.file=/etc/tempo.yaml" in joined, (
-        f"tempo must boot with -config.file=/etc/tempo.yaml; got command={command!r}"
-    )
+    assert (
+        "-config.file=/etc/tempo.yaml" in joined
+    ), f"tempo must boot with -config.file=/etc/tempo.yaml; got command={command!r}"
 
 
 def test_tempo_mounts_tempo_yaml_readonly(tmp_path: Path) -> None:
@@ -61,13 +61,15 @@ def test_tempo_mounts_tempo_yaml_readonly(tmp_path: Path) -> None:
         (v for v in volumes if isinstance(v, str) and "/etc/tempo.yaml" in v),
         None,
     )
-    assert mount is not None, (
-        f"tempo must mount tempo/tempo.yaml -> /etc/tempo.yaml; got volumes={volumes!r}"
-    )
-    assert mount.endswith(":ro"), f"tempo config must be mounted read-only; got {mount!r}"
-    assert "./tempo/tempo.yaml" in mount, (
-        f"tempo config source must be the repo-tracked file; got {mount!r}"
-    )
+    assert (
+        mount is not None
+    ), f"tempo must mount tempo/tempo.yaml -> /etc/tempo.yaml; got volumes={volumes!r}"
+    assert mount.endswith(
+        ":ro"
+    ), f"tempo config must be mounted read-only; got {mount!r}"
+    assert (
+        "./tempo/tempo.yaml" in mount
+    ), f"tempo config source must be the repo-tracked file; got {mount!r}"
 
 
 def test_overlay_layers_collector_with_traces_overlay(tmp_path: Path) -> None:
@@ -109,9 +111,9 @@ def test_tempo_data_is_named_volume(tmp_path: Path) -> None:
     cfg = _emit(tmp_path)
     # Named volume declared at top level
     volumes = cfg.get("volumes") or {}
-    assert "tempo-data" in volumes, (
-        f"top-level volumes must declare tempo-data; got {list(volumes)}"
-    )
+    assert (
+        "tempo-data" in volumes
+    ), f"top-level volumes must declare tempo-data; got {list(volumes)}"
     # No host bind-mount (./tempo-data or /var/tempo-data) on the tempo service
     for v in cfg["services"]["tempo"].get("volumes", []):
         if not isinstance(v, str):
@@ -119,9 +121,9 @@ def test_tempo_data_is_named_volume(tmp_path: Path) -> None:
         # bind-mounts start with `./` or `/`; named-volume mounts start with the
         # bare volume name.
         if v.startswith("./") or v.startswith("/"):
-            assert "tempo-data" not in v, (
-                f"tempo-data must be a named volume, not a host bind-mount; got {v!r}"
-            )
+            assert (
+                "tempo-data" not in v
+            ), f"tempo-data must be a named volume, not a host bind-mount; got {v!r}"
 
 
 def test_tempo_image_pinned_to_semver(tmp_path: Path) -> None:
@@ -129,9 +131,13 @@ def test_tempo_image_pinned_to_semver(tmp_path: Path) -> None:
 
     cfg = _emit(tmp_path)
     image = cfg["services"]["tempo"]["image"]
-    assert image.startswith("grafana/tempo:"), f"image must be grafana/tempo:N.N.N; got {image!r}"
-    assert not image.endswith(":latest"), f"image pinned at :latest forbidden; got {image!r}"
+    assert image.startswith(
+        "grafana/tempo:"
+    ), f"image must be grafana/tempo:N.N.N; got {image!r}"
+    assert not image.endswith(
+        ":latest"
+    ), f"image pinned at :latest forbidden; got {image!r}"
     tag = image.split(":", 1)[1]
-    assert re.fullmatch(r"[0-9]+(\.[0-9]+)+", tag), (
-        f"tempo image tag must be semver (e.g. 2.6.1); got {tag!r}"
-    )
+    assert re.fullmatch(
+        r"[0-9]+(\.[0-9]+)+", tag
+    ), f"tempo image tag must be semver (e.g. 2.6.1); got {tag!r}"

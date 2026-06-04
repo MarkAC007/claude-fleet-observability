@@ -100,9 +100,7 @@ class BootstrapAdminIn(BaseModel):
 
 def _first_run_gate() -> None:
     if _os.environ.get("CFO_FIRST_RUN") != "1":
-        raise HTTPException(
-            status_code=403, detail="first-run bootstrap disabled"
-        )
+        raise HTTPException(status_code=403, detail="first-run bootstrap disabled")
 
 
 def _bootstrap_consumed_gate() -> None:
@@ -298,9 +296,13 @@ def create_redaction_rule(
 ) -> dict:
     _require_admin(request)
     if payload.surface not in ALLOWED_SURFACES:
-        raise HTTPException(422, detail=f"surface must be one of {sorted(ALLOWED_SURFACES)}")
+        raise HTTPException(
+            422, detail=f"surface must be one of {sorted(ALLOWED_SURFACES)}"
+        )
     if payload.action not in ALLOWED_ACTIONS:
-        raise HTTPException(422, detail=f"action must be one of {sorted(ALLOWED_ACTIONS)}")
+        raise HTTPException(
+            422, detail=f"action must be one of {sorted(ALLOWED_ACTIONS)}"
+        )
 
     actor = _actor_user_id(request)
     rule = get_redaction_rules_store().create(
@@ -490,7 +492,11 @@ def install_script(request: Request, os: str) -> Response:
     _validated_os(os)
     blob = generate(get_telemetry_settings_store().get())
     script = render_install_script(blob, os)
-    filename = "install-managed-settings.ps1" if os == "windows" else "install-managed-settings.sh"
+    filename = (
+        "install-managed-settings.ps1"
+        if os == "windows"
+        else "install-managed-settings.sh"
+    )
     return Response(
         content=script,
         media_type="text/plain; charset=utf-8",

@@ -17,7 +17,12 @@ from datetime import datetime, timezone
 from typing import Any, Optional, Protocol
 
 
-_MUTABLE = ("channel", "current_version", "min_compatible_version", "release_url_template")
+_MUTABLE = (
+    "channel",
+    "current_version",
+    "min_compatible_version",
+    "release_url_template",
+)
 
 
 def _now() -> datetime:
@@ -35,7 +40,9 @@ class ReleaseConfig:
 
 class AgentReleaseStore(Protocol):
     def get(self) -> ReleaseConfig: ...
-    def update(self, *, actor_user_id: Optional[int], **fields: Optional[str]) -> ReleaseConfig: ...
+    def update(
+        self, *, actor_user_id: Optional[int], **fields: Optional[str]
+    ) -> ReleaseConfig: ...
 
 
 @dataclass
@@ -56,7 +63,9 @@ class InMemoryAgentReleaseStore:
             self._row = self._seed()
         return self._row
 
-    def update(self, *, actor_user_id: Optional[int], **fields: Optional[str]) -> ReleaseConfig:
+    def update(
+        self, *, actor_user_id: Optional[int], **fields: Optional[str]
+    ) -> ReleaseConfig:
         unknown = set(fields) - set(_MUTABLE)
         if unknown:
             raise TypeError(f"unknown release-config field(s): {sorted(unknown)!r}")
@@ -75,8 +84,10 @@ class PgAgentReleaseStore:
     @staticmethod
     def _row(t: tuple) -> ReleaseConfig:
         return ReleaseConfig(
-            channel=t[0], current_version=t[1],
-            min_compatible_version=t[2], release_url_template=t[3],
+            channel=t[0],
+            current_version=t[1],
+            min_compatible_version=t[2],
+            release_url_template=t[3],
             updated_at=t[4],
         )
 
@@ -120,7 +131,11 @@ class PgAgentReleaseStore:
         # against a closed allow-list).
         cols = ["channel"]
         values: list[Any] = [fields.get("channel") or "stable"]
-        for key in ("current_version", "min_compatible_version", "release_url_template"):
+        for key in (
+            "current_version",
+            "min_compatible_version",
+            "release_url_template",
+        ):
             if key in fields:
                 cols.append(key)
                 values.append(fields[key])

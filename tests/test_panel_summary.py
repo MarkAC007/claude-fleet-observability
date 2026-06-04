@@ -111,8 +111,12 @@ def test_unlinked_member_summary_returns_zeros():
         store=_store(),
     )
     assert out == {
-        "sessions": 0, "tokens": 0, "tools": 0, "errors": 0,
-        "cost_usd": 0.0, "scope": "denied",
+        "sessions": 0,
+        "tokens": 0,
+        "tools": 0,
+        "errors": 0,
+        "cost_usd": 0.0,
+        "scope": "denied",
     }
 
 
@@ -120,7 +124,11 @@ def test_summary_scope_predicate_first_for_member():
     """Every CH SQL emitted for a non-admin scopes on account_uuid as its
     first WHERE clause."""
     ch = _ch_with(
-        sess_count=0, tool_count=0, error_count=0, tokens=0, cost_usd=0.0,
+        sess_count=0,
+        tool_count=0,
+        error_count=0,
+        tokens=0,
+        cost_usd=0.0,
     )
     summary(
         ctx=AuthCtx(role="member", account_uuid="acc_A"),
@@ -133,9 +141,9 @@ def test_summary_scope_predicate_first_for_member():
         where_pos = sql.upper().index("WHERE")
         rest = sql[where_pos:]
         first_predicate = rest.split(" AND ")[0]
-        assert "account_uuid" in first_predicate, (
-            f"non-admin SQL must scope first: {sql}"
-        )
+        assert (
+            "account_uuid" in first_predicate
+        ), f"non-admin SQL must scope first: {sql}"
         assert params["scope_account_uuid_0"] == "acc_A"
 
 

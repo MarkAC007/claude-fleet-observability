@@ -54,9 +54,9 @@ def test_query_returns_parsed_list_sorted_by_duration_desc() -> None:
     # Filter on root span name == claude_code.interaction
     qs = call.request.url.params
     # Tempo's tag syntax: tags=name=claude_code.interaction
-    assert "claude_code.interaction" in qs.get("tags", ""), (
-        f"client must filter on root span name; got tags={qs.get('tags')!r}"
-    )
+    assert "claude_code.interaction" in qs.get(
+        "tags", ""
+    ), f"client must filter on root span name; got tags={qs.get('tags')!r}"
     assert qs.get("limit") == "20"
     # Result sorted desc by duration_ms
     assert [r["duration_ms"] for r in result] == [1500, 500]
@@ -78,9 +78,7 @@ def test_query_empty_traces_returns_empty_list() -> None:
 @respx.mock
 def test_query_missing_traces_key_returns_empty_list() -> None:
     """Tempo returns no `traces` key when zero matches; client tolerates it."""
-    respx.get(f"{TEMPO_URL}/api/search").mock(
-        return_value=httpx.Response(200, json={})
-    )
+    respx.get(f"{TEMPO_URL}/api/search").mock(return_value=httpx.Response(200, json={}))
     assert query_slow_interactions(TEMPO_URL) == []
 
 

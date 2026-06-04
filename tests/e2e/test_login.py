@@ -24,9 +24,7 @@ import pytest
 pytestmark = pytest.mark.e2e
 
 
-def test_root_serves_spa_index_with_react_mount(
-    admin_session, live_url: str
-) -> None:
+def test_root_serves_spa_index_with_react_mount(admin_session, live_url: str) -> None:
     """forward_auth let us through; the SPA dist's index.html with the
     React root mount + the bundled JS reference is the load-bearing payload
     here. (The branded <title> is applied at runtime by bootstrap.ts; we
@@ -55,9 +53,7 @@ def test_auth_forward_returns_admin_role(admin_session, live_url: str) -> None:
     assert headers.get("x-auth-role") == "admin", headers
 
 
-def test_panel_summary_returns_json_for_admin(
-    admin_session, live_url: str
-) -> None:
+def test_panel_summary_returns_json_for_admin(admin_session, live_url: str) -> None:
     """Forward_auth + admin role + panel API together — the chain that
     backs the dashboard's KPI tiles. If this 200s with the expected shape
     every panel API is reachable; SPA DOM hydration is the only remaining

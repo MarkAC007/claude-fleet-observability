@@ -25,16 +25,14 @@ def test_admin_brand_route_module_exists():
     route = SRC / "routes" / "admin.brand.tsx"
     assert route.is_file(), "src/routes/admin.brand.tsx must exist"
     body = _read(route)
-    assert 'path: "/admin/brand"' in body, (
-        "route module must `createFileRoute('/admin/brand')`"
-    )
+    assert (
+        'path: "/admin/brand"' in body
+    ), "route module must `createFileRoute('/admin/brand')`"
 
 
 def test_admin_brand_route_fetches_admin_brand_endpoint():
     body = _read(SRC / "routes" / "admin.brand.tsx")
-    assert "/api/admin/brand" in body, (
-        "admin/brand route must call /api/admin/brand"
-    )
+    assert "/api/admin/brand" in body, "admin/brand route must call /api/admin/brand"
 
 
 def test_admin_brand_route_is_read_only_no_put_or_post():
@@ -51,24 +49,20 @@ def test_admin_brand_route_is_read_only_no_put_or_post():
         'method="post"',
     )
     for needle in forbidden_methods:
-        assert needle not in body, (
-            f"M7 admin/brand UI must be read-only; found {needle!r}"
-        )
+        assert (
+            needle not in body
+        ), f"M7 admin/brand UI must be read-only; found {needle!r}"
 
 
 def test_main_tsx_registers_admin_brand_route():
     body = _read(SRC / "main.tsx")
     # Both the import and the `addChildren` enrolment.
-    assert "admin.brand" in body, (
-        "main.tsx must import the admin.brand route"
-    )
-    assert "AdminBrandRoute" in body, (
-        "main.tsx must reference the AdminBrandRoute constant"
-    )
+    assert "admin.brand" in body, "main.tsx must import the admin.brand route"
+    assert (
+        "AdminBrandRoute" in body
+    ), "main.tsx must reference the AdminBrandRoute constant"
 
 
 def test_root_admin_nav_links_to_admin_brand():
     body = _read(SRC / "routes" / "__root.tsx")
-    assert '"/admin/brand"' in body, (
-        "AdminNav in __root.tsx must Link to /admin/brand"
-    )
+    assert '"/admin/brand"' in body, "AdminNav in __root.tsx must Link to /admin/brand"

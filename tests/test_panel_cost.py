@@ -21,8 +21,14 @@ def _prom_with(series: list[dict]) -> InMemoryPromClient:
 
 def test_total_sums_last_bucket_per_series():
     series = [
-        {"metric": {"user_account_uuid": "acc_A"}, "values": [["0", "1.50"], ["1", "2.00"]]},
-        {"metric": {"user_account_uuid": "acc_B"}, "values": [["0", "0.10"], ["1", "0.40"]]},
+        {
+            "metric": {"user_account_uuid": "acc_A"},
+            "values": [["0", "1.50"], ["1", "2.00"]],
+        },
+        {
+            "metric": {"user_account_uuid": "acc_B"},
+            "values": [["0", "0.10"], ["1", "0.40"]],
+        },
     ]
     out = cost(
         ctx=AuthCtx(role="admin"),
@@ -36,8 +42,14 @@ def test_total_sums_last_bucket_per_series():
 
 def test_daily_buckets_sum_across_series():
     series = [
-        {"metric": {"user_account_uuid": "acc_A"}, "values": [["10", "1.0"], ["20", "2.0"]]},
-        {"metric": {"user_account_uuid": "acc_B"}, "values": [["10", "0.5"], ["20", "1.5"]]},
+        {
+            "metric": {"user_account_uuid": "acc_A"},
+            "values": [["10", "1.0"], ["20", "2.0"]],
+        },
+        {
+            "metric": {"user_account_uuid": "acc_B"},
+            "values": [["10", "0.5"], ["20", "1.5"]],
+        },
     ]
     out = cost(
         ctx=AuthCtx(role="admin"),

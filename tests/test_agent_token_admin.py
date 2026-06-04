@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture(autouse=True)
 def _reset_stores():
     from cfo_web import agent_tokens
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     yield
 
@@ -28,6 +29,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -44,7 +46,11 @@ def _issue_token(client, uid: int, *, machine_id: str = "m") -> dict:
     code = code_resp.json()["code"]
     claim_resp = client.post(
         "/api/agent/claim",
-        json={"code": code, "machine_id": machine_id, "machine_name": machine_id.upper()},
+        json={
+            "code": code,
+            "machine_id": machine_id,
+            "machine_name": machine_id.upper(),
+        },
     )
     return claim_resp.json()
 
@@ -113,15 +119,34 @@ def test_delete_member_cannot_revoke_others(client):
 
 def test_delete_writes_audit_once(client):
     from cfo_web.audit_log import get_audit_log_store
+
     _issue_token(client, uid=7, machine_id="alice")
     resp = client.get("/api/agent/tokens", headers=_admin_headers(uid=1))
     tid = resp.json()["tokens"][0]["id"]
-    before = len([r for r in get_audit_log_store().list_all() if r.action == "agent_token_revoke"])
+    before = len(
+        [
+            r
+            for r in get_audit_log_store().list_all()
+            if r.action == "agent_token_revoke"
+        ]
+    )
     client.delete(f"/api/agent/tokens/{tid}", headers=_admin_headers(uid=1))
-    once = len([r for r in get_audit_log_store().list_all() if r.action == "agent_token_revoke"])
+    once = len(
+        [
+            r
+            for r in get_audit_log_store().list_all()
+            if r.action == "agent_token_revoke"
+        ]
+    )
     # Idempotent: second revoke MUST NOT add a second audit row.
     client.delete(f"/api/agent/tokens/{tid}", headers=_admin_headers(uid=1))
-    twice = len([r for r in get_audit_log_store().list_all() if r.action == "agent_token_revoke"])
+    twice = len(
+        [
+            r
+            for r in get_audit_log_store().list_all()
+            if r.action == "agent_token_revoke"
+        ]
+    )
     assert once == before + 1
     assert twice == once
 

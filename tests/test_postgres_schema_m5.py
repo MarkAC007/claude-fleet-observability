@@ -34,9 +34,9 @@ def _table_block(name: str) -> str:
 
 def test_skills_registry_has_requirement_column():
     body = _table_block("skills_registry")
-    assert re.search(r"\brequirement\b\s+TEXT[^,]*NOT\s+NULL", body, re.IGNORECASE), (
-        "skills_registry must have a NOT NULL `requirement` column"
-    )
+    assert re.search(
+        r"\brequirement\b\s+TEXT[^,]*NOT\s+NULL", body, re.IGNORECASE
+    ), "skills_registry must have a NOT NULL `requirement` column"
     assert re.search(
         r"CHECK\s*\(\s*requirement\s+IN\s*\(\s*'mandatory'\s*,\s*'recommended'\s*\)\s*\)",
         body,
@@ -55,9 +55,9 @@ def test_skills_registry_has_lifecycle_audit_columns():
         ("deprecated_by_user_id", "BIGINT"),
     ]
     for col, typ in required:
-        assert re.search(rf"\b{col}\b\s+{typ}\b", body, re.IGNORECASE), (
-            f"skills_registry must have `{col} {typ}`"
-        )
+        assert re.search(
+            rf"\b{col}\b\s+{typ}\b", body, re.IGNORECASE
+        ), f"skills_registry must have `{col} {typ}`"
 
 
 def test_skill_optins_table_present_keyed_by_name():
@@ -69,9 +69,9 @@ def test_skill_optins_table_present_keyed_by_name():
         re.IGNORECASE,
     ), "skill_optins.user_id must FK to users"
     # name not id — opt-in survives version bumps
-    assert re.search(r"\bskill_name\b\s+TEXT\b", body, re.IGNORECASE), (
-        "skill_optins must key by skill_name (TEXT), not skill_id"
-    )
+    assert re.search(
+        r"\bskill_name\b\s+TEXT\b", body, re.IGNORECASE
+    ), "skill_optins must key by skill_name (TEXT), not skill_id"
     # opted_in_at timestamp default now()
     assert re.search(
         r"\bopted_in_at\b\s+TIMESTAMPTZ[^,]*DEFAULT\s+now\(\)",
@@ -91,6 +91,6 @@ def test_skills_registry_no_content_blob_anti():
     blob column in M5; bundled content stays on disk under skill-bundle/."""
     body = _table_block("skills_registry")
     for forbidden in ("content_blob", "content_bytes", "payload"):
-        assert not re.search(rf"\b{forbidden}\b", body, re.IGNORECASE), (
-            f"skills_registry must NOT have a {forbidden} column in M5"
-        )
+        assert not re.search(
+            rf"\b{forbidden}\b", body, re.IGNORECASE
+        ), f"skills_registry must NOT have a {forbidden} column in M5"

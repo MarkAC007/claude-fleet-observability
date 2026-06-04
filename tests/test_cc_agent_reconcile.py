@@ -35,10 +35,18 @@ def fake_manifest_server():
                 "requirement": "mandatory",
                 "deprecated": False,
                 "files": [
-                    {"path": "SKILL.md", "sha256": _sha(sec_md), "size_bytes": len(sec_md),
-                     "url": "/api/skills/content/security-review/1.0.0/SKILL.md"},
-                    {"path": "helper.sh", "sha256": _sha(helper), "size_bytes": len(helper),
-                     "url": "/api/skills/content/security-review/1.0.0/helper.sh"},
+                    {
+                        "path": "SKILL.md",
+                        "sha256": _sha(sec_md),
+                        "size_bytes": len(sec_md),
+                        "url": "/api/skills/content/security-review/1.0.0/SKILL.md",
+                    },
+                    {
+                        "path": "helper.sh",
+                        "sha256": _sha(helper),
+                        "size_bytes": len(helper),
+                        "url": "/api/skills/content/security-review/1.0.0/helper.sh",
+                    },
                 ],
             },
         ],
@@ -48,8 +56,12 @@ def fake_manifest_server():
         "/api/skills/content/security-review/1.0.0/helper.sh": helper,
     }
     received_headers: list[dict] = []
-    canned = {"manifest": manifest, "content": content, "headers": received_headers,
-              "manifest_status": 200}
+    canned = {
+        "manifest": manifest,
+        "content": content,
+        "headers": received_headers,
+        "manifest_status": 200,
+    }
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a, **kw):

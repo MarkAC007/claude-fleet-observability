@@ -14,7 +14,9 @@ from cc_agent import reconcile
 from cc_agent.config import token_path
 
 
-def _load_ctx(api_url_override: Optional[str], skills_dir: Optional[str]) -> reconcile.ReconcileContext:
+def _load_ctx(
+    api_url_override: Optional[str], skills_dir: Optional[str]
+) -> reconcile.ReconcileContext:
     tp = token_path()
     if not tp.exists():
         raise FileNotFoundError(
@@ -22,7 +24,11 @@ def _load_ctx(api_url_override: Optional[str], skills_dir: Optional[str]) -> rec
         )
     data = json.loads(tp.read_text())
     api_url = api_url_override or data["api_url"]
-    sd = Path(skills_dir).expanduser() if skills_dir else Path.home() / ".claude" / "skills"
+    sd = (
+        Path(skills_dir).expanduser()
+        if skills_dir
+        else Path.home() / ".claude" / "skills"
+    )
     return reconcile.ReconcileContext(
         api_url=api_url,
         token=data["token"],

@@ -29,8 +29,12 @@ def test_script_is_idempotent_when_stack_is_healthy():
     subprocess.run(["bash", str(SCRIPT)], check=True, cwd=REPO)
     # Second invocation should short-circuit on the healthz probe.
     t0 = time.perf_counter()
-    res = subprocess.run(["bash", str(SCRIPT)], cwd=REPO, capture_output=True, text=True, timeout=10)
+    res = subprocess.run(
+        ["bash", str(SCRIPT)], cwd=REPO, capture_output=True, text=True, timeout=10
+    )
     dur = time.perf_counter() - t0
     assert res.returncode == 0, f"idempotent invocation failed: {res.stderr}"
     assert dur < 2.0, f"idempotent invocation took {dur:.2f}s (>2s)"
-    assert "already healthy" in res.stdout, f"expected fast path; got stdout={res.stdout!r}"
+    assert (
+        "already healthy" in res.stdout
+    ), f"expected fast path; got stdout={res.stdout!r}"

@@ -149,7 +149,8 @@ class InMemoryAuditLogStore:
         if limit == 0:
             return []
         filtered = [
-            r for r in self._rows
+            r
+            for r in self._rows
             if _matches(
                 r,
                 actor_user_id=actor_user_id,
@@ -176,7 +177,8 @@ class InMemoryAuditLogStore:
         until: datetime | None = None,
     ) -> int:
         return sum(
-            1 for r in self._rows
+            1
+            for r in self._rows
             if _matches(
                 r,
                 actor_user_id=actor_user_id,
@@ -299,8 +301,13 @@ class PgAuditLogStore:
         if offset < 0:
             raise ValueError("offset must be >= 0")
         where, params = _build_where(
-            actor_user_id=actor_user_id, action=action, action_prefix=action_prefix,
-            target_type=target_type, target_id=target_id, since=since, until=until,
+            actor_user_id=actor_user_id,
+            action=action,
+            action_prefix=action_prefix,
+            target_type=target_type,
+            target_id=target_id,
+            since=since,
+            until=until,
         )
         sql = (
             "SELECT id, actor_user_id, action, target_type, target_id, "
@@ -337,8 +344,13 @@ class PgAuditLogStore:
         until: datetime | None = None,
     ) -> int:
         where, params = _build_where(
-            actor_user_id=actor_user_id, action=action, action_prefix=action_prefix,
-            target_type=target_type, target_id=target_id, since=since, until=until,
+            actor_user_id=actor_user_id,
+            action=action,
+            action_prefix=action_prefix,
+            target_type=target_type,
+            target_id=target_id,
+            since=since,
+            until=until,
         )
         sql = f"SELECT COUNT(*) FROM audit_log {where}".rstrip()
         with self._connect() as conn:

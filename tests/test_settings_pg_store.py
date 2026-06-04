@@ -51,6 +51,7 @@ def factory_for(cur, conn=None):
     @contextmanager
     def factory():
         yield c
+
     return factory
 
 
@@ -61,9 +62,11 @@ def test_pg_telemetry_settings_class_exists():
 def test_get_returns_existing_row_or_defaults():
     from cfo_web.settings_store import PgTelemetrySettingsStore, TelemetrySettings
 
-    cur = FakeCursor(fetchone_results=[
-        (True, False, True, "https://otlp", "grpc", "x:1"),
-    ])
+    cur = FakeCursor(
+        fetchone_results=[
+            (True, False, True, "https://otlp", "grpc", "x:1"),
+        ]
+    )
     store = PgTelemetrySettingsStore(factory_for(cur))
     s = store.get()
     assert isinstance(s, TelemetrySettings)
@@ -76,20 +79,25 @@ def test_get_returns_existing_row_or_defaults():
 
 def test_get_seeds_defaults_when_empty():
     from cfo_web.settings_store import (
-        DEFAULT_OTLP_ENDPOINT, DEFAULT_OTLP_PROTOCOL,
+        DEFAULT_OTLP_ENDPOINT,
+        DEFAULT_OTLP_PROTOCOL,
         PgTelemetrySettingsStore,
     )
 
-    cur = FakeCursor(fetchone_results=[
-        None,
-        (False, False, False, DEFAULT_OTLP_ENDPOINT, DEFAULT_OTLP_PROTOCOL, ""),
-    ])
+    cur = FakeCursor(
+        fetchone_results=[
+            None,
+            (False, False, False, DEFAULT_OTLP_ENDPOINT, DEFAULT_OTLP_PROTOCOL, ""),
+        ]
+    )
     conn = FakeConn(cur)
     store = PgTelemetrySettingsStore(factory_for(cur, conn))
     s = store.get()
     assert s.log_user_prompts is False
     assert s.otlp_endpoint == DEFAULT_OTLP_ENDPOINT
-    insert_sql = next(s for s, _ in cur.executed if "INSERT INTO telemetry_settings" in s)
+    insert_sql = next(
+        s for s, _ in cur.executed if "INSERT INTO telemetry_settings" in s
+    )
     assert "ON CONFLICT (id) DO NOTHING" in insert_sql
     assert conn.committed
 
@@ -101,13 +109,22 @@ def test_update_emits_upsert_with_actor_and_commits():
     conn = FakeConn(cur)
     store = PgTelemetrySettingsStore(factory_for(cur, conn))
     new = TelemetrySettings(
-        log_user_prompts=True, log_tool_details=True, log_tool_content=True,
-        otlp_endpoint="x", otlp_protocol="grpc", otlp_headers="k:v",
+        log_user_prompts=True,
+        log_tool_details=True,
+        log_tool_content=True,
+        otlp_endpoint="x",
+        otlp_protocol="grpc",
+        otlp_headers="k:v",
     )
     s = store.update(new, actor_user_id=3)
     assert s.log_user_prompts is True
     update_sql = next(
-        (s_ for s_, _ in cur.executed if "INSERT INTO telemetry_settings" in s_ or "UPDATE telemetry_settings" in s_),
+        (
+            s_
+            for s_, _ in cur.executed
+            if "INSERT INTO telemetry_settings" in s_
+            or "UPDATE telemetry_settings" in s_
+        ),
         None,
     )
     assert update_sql is not None
@@ -131,7 +148,10 @@ def test_create_enforces_closed_set_surface():
     store = PgRedactionRulesStore(factory_for(cur))
     with pytest.raises(ValueError, match="unknown surface"):
         store.create(
-            surface="evil", action="drop", target_attr="x", pattern=None,
+            surface="evil",
+            action="drop",
+            target_attr="x",
+            pattern=None,
             created_by_user_id=None,
         )
     # SQL never executed because validation fired first.
@@ -146,7 +166,10 @@ def test_create_enforces_closed_set_action():
     store = PgRedactionRulesStore(factory_for(cur))
     with pytest.raises(ValueError, match="unknown action"):
         store.create(
-            surface="cowork", action="evil", target_attr="x", pattern=None,
+            surface="cowork",
+            action="evil",
+            target_attr="x",
+            pattern=None,
             created_by_user_id=None,
         )
 
@@ -158,8 +181,11 @@ def test_create_inserts_and_returns_active_row():
     conn = FakeConn(cur)
     store = PgRedactionRulesStore(factory_for(cur, conn))
     rule = store.create(
-        surface="cowork", action="drop", target_attr="user.email",
-        pattern=None, created_by_user_id=4,
+        surface="cowork",
+        action="drop",
+        target_attr="user.email",
+        pattern=None,
+        created_by_user_id=4,
     )
     assert rule.id == 7 and rule.active is True
     assert rule.surface == "cowork" and rule.action == "drop"

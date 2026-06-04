@@ -25,17 +25,22 @@ def update_env(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
 
     token_dir = tmp_path / ".config" / "cc-agent"
     token_dir.mkdir(parents=True)
-    (token_dir / "token").write_text(json.dumps({
-        "token": "t-abc",
-        "machine_id": "mach-A",
-        "machine_name": "alice",
-        "api_url": "http://localhost",
-        "issued_at": "2026-01-01T00:00:00+00:00",
-    }))
+    (token_dir / "token").write_text(
+        json.dumps(
+            {
+                "token": "t-abc",
+                "machine_id": "mach-A",
+                "machine_name": "alice",
+                "api_url": "http://localhost",
+                "issued_at": "2026-01-01T00:00:00+00:00",
+            }
+        )
+    )
 
     current = tmp_path / "cc-agent.pyz"
     current.write_bytes(b"old-binary-bytes")
@@ -64,9 +69,14 @@ def _patch_httpx(monkeypatch, release: dict, binary_bytes: bytes, bundle_bytes: 
     import httpx
 
     class StubClient:
-        def __init__(self, *a, **kw): pass
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
+        def __init__(self, *a, **kw):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
 
         def get(self, url, **kw):
             if "release" in url:
@@ -92,10 +102,13 @@ def test_update_happy_path(update_env, monkeypatch):
 
     # cosign verify returns success; self-check returns success.
     calls: list[list[str]] = []
+
     def fake_run(cmd, **kw):
         calls.append(cmd)
         import subprocess
+
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
     monkeypatch.setattr("cc_agent.update._run", fake_run)
     monkeypatch.setattr("cc_agent.update._cosign_present", lambda: True)
     # Point the agent at our stub current binary.
@@ -136,9 +149,11 @@ def test_update_cosign_fail_returns_6_no_change(update_env, monkeypatch):
 
     def fake_run(cmd, **kw):
         import subprocess
+
         if "verify-blob" in cmd:
             return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="bad sig")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
     monkeypatch.setattr("cc_agent.update._run", fake_run)
 
     from cc_agent.update import run
@@ -157,11 +172,13 @@ def test_update_self_check_fail_restores_backup(update_env, monkeypatch):
 
     def fake_run(cmd, **kw):
         import subprocess
+
         if "verify-blob" in cmd:
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
         if "--check-self" in cmd:
             return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="boot failed")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
     monkeypatch.setattr("cc_agent.update._run", fake_run)
 
     from cc_agent.update import run

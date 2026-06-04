@@ -53,10 +53,12 @@ def test_required_columns_present():
 
 def test_engine_partition_and_order():
     sql = _sql()
-    assert re.search(r"ENGINE\s*=\s*MergeTree", sql, re.IGNORECASE), "must use MergeTree engine"
-    assert re.search(r"PARTITION\s+BY\s+toYYYYMM\s*\(\s*timestamp\s*\)", sql, re.IGNORECASE), (
-        "must PARTITION BY toYYYYMM(timestamp)"
-    )
+    assert re.search(
+        r"ENGINE\s*=\s*MergeTree", sql, re.IGNORECASE
+    ), "must use MergeTree engine"
+    assert re.search(
+        r"PARTITION\s+BY\s+toYYYYMM\s*\(\s*timestamp\s*\)", sql, re.IGNORECASE
+    ), "must PARTITION BY toYYYYMM(timestamp)"
     # ORDER BY must lead with the exporter's required Timestamp column.
     # The DESIGN §4 user_id / session_id projections are MATERIALIZED, so they
     # land in the query model but aren't part of the sort key.
@@ -81,10 +83,11 @@ def test_attributes_is_map_string_string():
     # LogAttributes is the physical column; `attributes` is the §4 ALIAS.
     assert re.search(
         r"LogAttributes\s+Map\s*\(\s*LowCardinality\(\s*String\s*\)\s*,\s*String\s*\)",
-        body, re.IGNORECASE,
+        body,
+        re.IGNORECASE,
     ), "LogAttributes must be Map(LowCardinality(String), String) per exporter contract"
-    assert re.search(r"\battributes\b\s+Map\s*\(", body, re.IGNORECASE) or re.search(
-        r"\battributes\b\s+Map\(?LowCardinality", body, re.IGNORECASE
-    ) or re.search(r"\battributes\b[^,]+ALIAS\s+LogAttributes", body, re.IGNORECASE), (
-        "attributes (§4 query model) must alias LogAttributes"
-    )
+    assert (
+        re.search(r"\battributes\b\s+Map\s*\(", body, re.IGNORECASE)
+        or re.search(r"\battributes\b\s+Map\(?LowCardinality", body, re.IGNORECASE)
+        or re.search(r"\battributes\b[^,]+ALIAS\s+LogAttributes", body, re.IGNORECASE)
+    ), "attributes (§4 query model) must alias LogAttributes"

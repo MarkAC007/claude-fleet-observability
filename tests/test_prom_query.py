@@ -62,9 +62,9 @@ def test_account_uuid_scope_first_selector():
     rbrace = promql.index("}")
     label_text = promql[lbrace + 1 : rbrace]
     first_label = label_text.split(",")[0].strip()
-    assert first_label.startswith('user_account_uuid="acc_M"') or first_label.startswith(
-        'account_uuid="acc_M"'
-    )
+    assert first_label.startswith(
+        'user_account_uuid="acc_M"'
+    ) or first_label.startswith('account_uuid="acc_M"')
 
 
 def test_enduser_id_scope_first_selector():

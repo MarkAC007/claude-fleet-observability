@@ -43,19 +43,21 @@ def _fixture_to_otlp_traces(payload: dict) -> dict:
     trace_id = payload["trace_id"]
     otlp_spans = []
     for s in payload["spans"]:
-        otlp_spans.append({
-            "traceId": trace_id,
-            "spanId": s["span_id"],
-            "parentSpanId": s.get("parent_span_id") or "",
-            "name": s["name"],
-            "kind": 1,  # INTERNAL — collector tolerates int or string here
-            "startTimeUnixNano": str(s["start_unix_nano"]),
-            "endTimeUnixNano": str(s["end_unix_nano"]),
-            "attributes": [
-                {"key": k, "value": {"stringValue": str(v)}}
-                for k, v in s["attributes"].items()
-            ],
-        })
+        otlp_spans.append(
+            {
+                "traceId": trace_id,
+                "spanId": s["span_id"],
+                "parentSpanId": s.get("parent_span_id") or "",
+                "name": s["name"],
+                "kind": 1,  # INTERNAL — collector tolerates int or string here
+                "startTimeUnixNano": str(s["start_unix_nano"]),
+                "endTimeUnixNano": str(s["end_unix_nano"]),
+                "attributes": [
+                    {"key": k, "value": {"stringValue": str(v)}}
+                    for k, v in s["attributes"].items()
+                ],
+            }
+        )
     return {
         "resourceSpans": [
             {
@@ -72,6 +74,7 @@ def _fixture_to_otlp_traces(payload: dict) -> dict:
 
 def _post_otlp(url: str, body: dict) -> None:
     import os as _os
+
     token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     req = urllib.request.Request(
         url,

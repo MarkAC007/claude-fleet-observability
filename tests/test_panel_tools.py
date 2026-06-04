@@ -61,9 +61,9 @@ def test_latency_sql_reads_underscore_tool_name_attribute():
         "latency SQL must select attributes['tool_name'] (underscore), "
         "not attributes['tool.name'] — see GH issue #26"
     )
-    assert "attributes['tool.name']" not in sql, (
-        "latency SQL must NOT select attributes['tool.name'] (dot form)"
-    )
+    assert (
+        "attributes['tool.name']" not in sql
+    ), "latency SQL must NOT select attributes['tool.name'] (dot form)"
 
 
 def test_edit_acceptance_sql_reads_underscore_tool_name_attribute():

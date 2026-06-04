@@ -48,7 +48,10 @@ def test_aggregates_per_model():
     ch = InMemoryChClient(
         responses=[
             (lambda sql, _p: "GROUP BY model" in sql, items_rows),
-            (lambda sql, _p: "GROUP BY model" not in sql, [{"cost_usd": 23.3, "tokens": 1705000}]),
+            (
+                lambda sql, _p: "GROUP BY model" not in sql,
+                [{"cost_usd": 23.3, "tokens": 1705000}],
+            ),
         ]
     )
     out = models(
@@ -103,11 +106,17 @@ def test_known_model_carries_list_rates():
     ch = InMemoryChClient(
         responses=[
             (lambda sql, _p: "GROUP BY model" in sql, items_rows),
-            (lambda sql, _p: "GROUP BY model" not in sql, [{"cost_usd": 1.0, "tokens": 1350}]),
+            (
+                lambda sql, _p: "GROUP BY model" not in sql,
+                [{"cost_usd": 1.0, "tokens": 1350}],
+            ),
         ]
     )
     out = models(
-        ctx=AuthCtx(role="admin"), params={}, ch=ch, store=_store(),
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        store=_store(),
     )
     row = out["items"][0]
     # Opus 4.7 post-2026 list rates: $5 in / $25 out / $0.50 cache_read /
@@ -142,11 +151,17 @@ def test_unknown_model_returns_null_rates():
     ch = InMemoryChClient(
         responses=[
             (lambda sql, _p: "GROUP BY model" in sql, items_rows),
-            (lambda sql, _p: "GROUP BY model" not in sql, [{"cost_usd": 0.0, "tokens": 0}]),
+            (
+                lambda sql, _p: "GROUP BY model" not in sql,
+                [{"cost_usd": 0.0, "tokens": 0}],
+            ),
         ]
     )
     out = models(
-        ctx=AuthCtx(role="admin"), params={}, ch=ch, store=_store(),
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        store=_store(),
     )
     row = out["items"][0]
     assert row["rate_input_per_mtok"] is None
@@ -161,21 +176,32 @@ def test_blended_fleet_rate_in_panel_header():
     items_rows = [
         {
             "model": "claude-opus-4-7",
-            "requests": 1, "sessions": 1, "users": 1, "cost_usd": 10.0,
-            "input_tokens": 0, "output_tokens": 0,
-            "cache_read_tokens": 0, "cache_creation_tokens": 0,
-            "avg_duration_ms": 0, "p95_duration_ms": 0,
+            "requests": 1,
+            "sessions": 1,
+            "users": 1,
+            "cost_usd": 10.0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_creation_tokens": 0,
+            "avg_duration_ms": 0,
+            "p95_duration_ms": 0,
         }
     ]
     ch = InMemoryChClient(
         responses=[
             (lambda sql, _p: "GROUP BY model" in sql, items_rows),
-            (lambda sql, _p: "GROUP BY model" not in sql,
-             [{"cost_usd": 10.0, "tokens": 2_000_000}]),
+            (
+                lambda sql, _p: "GROUP BY model" not in sql,
+                [{"cost_usd": 10.0, "tokens": 2_000_000}],
+            ),
         ]
     )
     out = models(
-        ctx=AuthCtx(role="admin"), params={}, ch=ch, store=_store(),
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        store=_store(),
     )
     # $10 / 2M tokens * 1e6 = $5.00 / Mtok blended.
     assert out["blended_cost_per_mtok"] == 5.0
@@ -186,12 +212,17 @@ def test_blended_fleet_rate_zero_when_no_tokens():
     ch = InMemoryChClient(
         responses=[
             (lambda sql, _p: "GROUP BY model" in sql, []),
-            (lambda sql, _p: "GROUP BY model" not in sql,
-             [{"cost_usd": 0.0, "tokens": 0}]),
+            (
+                lambda sql, _p: "GROUP BY model" not in sql,
+                [{"cost_usd": 0.0, "tokens": 0}],
+            ),
         ]
     )
     out = models(
-        ctx=AuthCtx(role="admin"), params={}, ch=ch, store=_store(),
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        store=_store(),
     )
     assert out["blended_cost_per_mtok"] == 0.0
 

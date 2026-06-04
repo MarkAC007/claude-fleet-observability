@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 def _reset_stores(monkeypatch):
     monkeypatch.setenv("CFO_AGENT_TOKEN", "org-shared-token")
     from cfo_web import agent_tokens, users
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     users.set_user_store(users.InMemoryUserStore())
     yield
@@ -31,20 +32,26 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
 def _seed_user(account_uuid: str) -> int:
     from cfo_web.users import get_user_store
-    return get_user_store().insert(
-        oidc_subject=f"sub-{account_uuid}",
-        account_uuid=account_uuid,
-        enduser_id=None,
-        email=f"{account_uuid}@example.com",
-        email_normalized=f"{account_uuid}@example.com",
-        display_name=account_uuid,
-        role="member",
-    ).id
+
+    return (
+        get_user_store()
+        .insert(
+            oidc_subject=f"sub-{account_uuid}",
+            account_uuid=account_uuid,
+            enduser_id=None,
+            email=f"{account_uuid}@example.com",
+            email_normalized=f"{account_uuid}@example.com",
+            display_name=account_uuid,
+            role="member",
+        )
+        .id
+    )
 
 
 def _issue_bearer(client, uid: int, machine_id: str) -> str:
@@ -83,9 +90,16 @@ def test_missing_machine_id_rejected(client):
 
 def test_mismatching_machine_id_rejected_with_audit(client):
     from cfo_web.audit_log import get_audit_log_store
+
     uid = _seed_user("acc-7")
     token = _issue_bearer(client, uid, "mach-A")
-    before = len([r for r in get_audit_log_store().list_all() if r.action == "agent_token_machine_mismatch"])
+    before = len(
+        [
+            r
+            for r in get_audit_log_store().list_all()
+            if r.action == "agent_token_machine_mismatch"
+        ]
+    )
     resp = client.get(
         "/api/skills/manifest",
         headers={
@@ -94,7 +108,13 @@ def test_mismatching_machine_id_rejected_with_audit(client):
         },
     )
     assert resp.status_code == 401, resp.text
-    after = len([r for r in get_audit_log_store().list_all() if r.action == "agent_token_machine_mismatch"])
+    after = len(
+        [
+            r
+            for r in get_audit_log_store().list_all()
+            if r.action == "agent_token_machine_mismatch"
+        ]
+    )
     assert after == before + 1
 
 

@@ -51,6 +51,7 @@ def factory_for(cur, conn=None):
     @contextmanager
     def factory():
         yield c
+
     return factory
 
 
@@ -86,8 +87,10 @@ def test_insert_emits_insert_with_bcrypt_hash_intact():
     store = PgLocalStore(factory_for(cur, conn))
     bcrypt_hash = "$2b$12$" + "x" * 53
     row = store.insert(
-        email="Bob@x", email_normalized="bob@x",
-        password_hash=bcrypt_hash, user_id=7,
+        email="Bob@x",
+        email_normalized="bob@x",
+        password_hash=bcrypt_hash,
+        user_id=7,
     )
     assert row.id == 42 and row.password_hash == bcrypt_hash
     sql, params = cur.executed[0]

@@ -132,7 +132,9 @@ def test_readme_badge_workflow_files_exist() -> None:
     refs = re.findall(r"/actions/workflows/([A-Za-z0-9_.-]+)/badge\.svg", text)
     assert refs, "no workflow badge URLs found in README"
     for fname in refs:
-        assert (WORKFLOWS / fname).exists(), f"badge references missing workflow: {fname}"
+        assert (
+            WORKFLOWS / fname
+        ).exists(), f"badge references missing workflow: {fname}"
 
 
 def test_readme_has_default_creds_section_with_dev_only_warning() -> None:
@@ -140,8 +142,9 @@ def test_readme_has_default_creds_section_with_dev_only_warning() -> None:
     assert "admin@local" in text
     assert "alice@example.com" in text
     # Must call out DEV-ONLY explicitly.
-    assert re.search(r"DEV[- ]?ONLY|change before", text, re.IGNORECASE), \
-        "README default-creds section must include a DEV-ONLY / change-before warning"
+    assert re.search(
+        r"DEV[- ]?ONLY|change before", text, re.IGNORECASE
+    ), "README default-creds section must include a DEV-ONLY / change-before warning"
 
 
 def test_readme_has_mermaid_architecture() -> None:
@@ -153,7 +156,9 @@ def test_docs_contributing_present() -> None:
     p = DOCS / "CONTRIBUTING.md"
     assert p.exists()
     text = _read(p).lower()
-    assert "pdca" in text or "rig" in text, "docs/CONTRIBUTING.md should cite the rig PDCA pattern"
+    assert (
+        "pdca" in text or "rig" in text
+    ), "docs/CONTRIBUTING.md should cite the rig PDCA pattern"
 
 
 def test_docs_security_present() -> None:
@@ -172,9 +177,12 @@ def test_env_example_has_dev_only_warning() -> None:
     assert "CFO_BOOTSTRAP_ADMIN_EMAIL" in text
     assert "CFO_BOOTSTRAP_ADMIN_PASSWORD" in text
     # Warning must mention DEV ONLY (or DEV-ONLY) AND change-before-prod intent.
-    assert re.search(r"DEV[- ]?ONLY", text), ".env.example must flag bootstrap defaults as DEV-ONLY"
-    assert re.search(r"CHANGE.*PROD|change.*prod", text), \
-        ".env.example must include a CHANGE-BEFORE-PROD note"
+    assert re.search(
+        r"DEV[- ]?ONLY", text
+    ), ".env.example must flag bootstrap defaults as DEV-ONLY"
+    assert re.search(
+        r"CHANGE.*PROD|change.*prod", text
+    ), ".env.example must include a CHANGE-BEFORE-PROD note"
 
 
 def test_user_doc_documents_default_creds() -> None:
@@ -200,10 +208,13 @@ def test_screenshots_referenced_from_readme_and_docs() -> None:
     readme = _read(README)
     user_doc = _read(DOCS / "USER.md")
     admin_doc = _read(DOCS / "ADMIN.md")
-    assert "docs/screenshots/login.png" in readme or "screenshots/login.png" in readme, \
-        "README must reference docs/screenshots/login.png"
-    assert "docs/screenshots/dashboard.png" in readme or "screenshots/dashboard.png" in readme, \
-        "README must reference docs/screenshots/dashboard.png"
+    assert (
+        "docs/screenshots/login.png" in readme or "screenshots/login.png" in readme
+    ), "README must reference docs/screenshots/login.png"
+    assert (
+        "docs/screenshots/dashboard.png" in readme
+        or "screenshots/dashboard.png" in readme
+    ), "README must reference docs/screenshots/dashboard.png"
     # USER doc references user-facing screens; ADMIN doc references admin pages.
     assert "screenshots/" in user_doc, "docs/USER.md must reference docs/screenshots/"
     assert "screenshots/" in admin_doc, "docs/ADMIN.md must reference docs/screenshots/"
@@ -271,11 +282,13 @@ def test_install_sh_refuses_default_bootstrap_password() -> None:
     install_sh = ROOT / "install.sh"
     text = _read(install_sh)
     # Structural: the literal default must appear AT LEAST once in install.sh as a guard string.
-    assert _DEFAULT_PASSWORD in text, \
-        "install.sh must reference the default password literal to refuse it"
+    assert (
+        _DEFAULT_PASSWORD in text
+    ), "install.sh must reference the default password literal to refuse it"
     # And the refusal must mention 'default' so the operator-facing message is meaningful.
-    assert re.search(r"default.*password|password.*default", text, re.IGNORECASE), \
-        "install.sh must include a 'default password' diagnostic"
+    assert re.search(
+        r"default.*password|password.*default", text, re.IGNORECASE
+    ), "install.sh must include a 'default password' diagnostic"
 
 
 # --- Anti: repo visibility unchanged ---
@@ -299,5 +312,6 @@ def test_repo_visibility_is_private() -> None:
     if proc.returncode != 0:
         pytest.skip(f"gh CLI unavailable: {proc.stderr.strip()}")
     data = json.loads(proc.stdout)
-    assert data.get("visibility") == "PRIVATE", \
-        f"repo visibility flipped to {data.get('visibility')!r} — must remain PRIVATE"
+    assert (
+        data.get("visibility") == "PRIVATE"
+    ), f"repo visibility flipped to {data.get('visibility')!r} — must remain PRIVATE"

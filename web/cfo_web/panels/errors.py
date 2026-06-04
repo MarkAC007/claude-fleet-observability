@@ -47,7 +47,9 @@ def errors(
         "FROM cfo.claude_events"
     )
     list_sql, list_params = ch_build(
-        spec, list_base, event_names=["api_error"],
+        spec,
+        list_base,
+        event_names=["api_error"],
     )
     list_sql = f"{list_sql} ORDER BY ts DESC LIMIT {limit}"
     list_rows = ch.execute(list_sql, list_params)

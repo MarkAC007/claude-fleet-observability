@@ -186,10 +186,17 @@ def test_team_filter_with_no_members_denies_all():
     spec.deny_all so the panel returns zero rows rather than silently
     falling back to the full-fleet view (which would surprise the operator
     who typed `team=` specifically to scope down)."""
-    ch = InMemoryChClient(seed=[
-        {"session_id": "s_x", "user_id": "u1", "account_uuid": "acc_A",
-         "enduser_id": "", "started": "2026-05-15T10:00:00Z"},
-    ])
+    ch = InMemoryChClient(
+        seed=[
+            {
+                "session_id": "s_x",
+                "user_id": "u1",
+                "account_uuid": "acc_A",
+                "enduser_id": "",
+                "started": "2026-05-15T10:00:00Z",
+            },
+        ]
+    )
     out = sessions(
         ctx=AuthCtx(role="admin"),
         params={"team": "unknown-team"},

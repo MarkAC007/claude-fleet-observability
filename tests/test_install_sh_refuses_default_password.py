@@ -31,8 +31,9 @@ def _write_env(tmp_path: Path, password: str | None) -> Path:
     Everything else is filled with throwaway placeholders so the
     default-password guard is the only thing under test.
     """
-    body = textwrap.dedent(
-        """
+    body = (
+        textwrap.dedent(
+            """
         CFO_HOST_HTTP_PORT=7780
         POSTGRES_USER=cfo
         POSTGRES_PASSWORD=cfo
@@ -46,7 +47,9 @@ def _write_env(tmp_path: Path, password: str | None) -> Path:
         OIDC_CLIENT_SECRET=test
         CFO_BOOTSTRAP_ADMIN_EMAIL=admin@local
         """
-    ).strip() + "\n"
+        ).strip()
+        + "\n"
+    )
     if password is not None:
         body += f"CFO_BOOTSTRAP_ADMIN_PASSWORD={password}\n"
     env_path = tmp_path / ".env"
@@ -54,7 +57,9 @@ def _write_env(tmp_path: Path, password: str | None) -> Path:
     return env_path
 
 
-def _run_validate(env_path: Path, *, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+def _run_validate(
+    env_path: Path, *, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["CFO_ENV_FILE"] = str(env_path)
     # Strip any inherited bootstrap password so the test only sees what we set.
@@ -77,20 +82,26 @@ def test_install_sh_exists() -> None:
 def test_install_sh_refuses_default_password_from_env_file(tmp_path: Path) -> None:
     env_path = _write_env(tmp_path, password=DEFAULT_PASSWORD)
     res = _run_validate(env_path)
-    assert res.returncode != 0, \
-        f"install.sh validate must refuse default password (got rc={res.returncode}, stdout={res.stdout!r}, stderr={res.stderr!r})"
-    assert "default" in res.stderr.lower(), \
-        f"stderr must mention 'default' (got {res.stderr!r})"
+    assert (
+        res.returncode != 0
+    ), f"install.sh validate must refuse default password (got rc={res.returncode}, stdout={res.stdout!r}, stderr={res.stderr!r})"
+    assert (
+        "default" in res.stderr.lower()
+    ), f"stderr must mention 'default' (got {res.stderr!r})"
 
 
 def test_install_sh_refuses_default_password_from_live_env(tmp_path: Path) -> None:
     """Live env CFO_BOOTSTRAP_ADMIN_PASSWORD wins over the env file."""
     env_path = _write_env(tmp_path, password="something-else")
-    res = _run_validate(env_path, extra_env={"CFO_BOOTSTRAP_ADMIN_PASSWORD": DEFAULT_PASSWORD})
-    assert res.returncode != 0, \
-        f"install.sh validate must refuse default password from live env (got rc={res.returncode})"
-    assert "default" in res.stderr.lower(), \
-        f"stderr must mention 'default' (got {res.stderr!r})"
+    res = _run_validate(
+        env_path, extra_env={"CFO_BOOTSTRAP_ADMIN_PASSWORD": DEFAULT_PASSWORD}
+    )
+    assert (
+        res.returncode != 0
+    ), f"install.sh validate must refuse default password from live env (got rc={res.returncode})"
+    assert (
+        "default" in res.stderr.lower()
+    ), f"stderr must mention 'default' (got {res.stderr!r})"
 
 
 def test_install_sh_allows_non_default_password(tmp_path: Path) -> None:
@@ -103,8 +114,9 @@ def test_install_sh_allows_non_default_password(tmp_path: Path) -> None:
     env_path = _write_env(tmp_path, password="a-real-password-please")
     res = _run_validate(env_path)
     # Whatever failed, it must not be the bootstrap-password guard.
-    assert "default" not in res.stderr.lower() or "OIDC" in res.stderr, \
-        f"non-default password must not trigger the default-password guard (stderr={res.stderr!r})"
+    assert (
+        "default" not in res.stderr.lower() or "OIDC" in res.stderr
+    ), f"non-default password must not trigger the default-password guard (stderr={res.stderr!r})"
 
 
 def test_install_sh_allows_empty_password(tmp_path: Path) -> None:
@@ -112,8 +124,9 @@ def test_install_sh_allows_empty_password(tmp_path: Path) -> None:
     env_path = _write_env(tmp_path, password=None)
     res = _run_validate(env_path)
     # The guard must not fire on empty.
-    assert "default password" not in res.stderr.lower(), \
-        f"empty password must not trigger the default-password guard (stderr={res.stderr!r})"
+    assert (
+        "default password" not in res.stderr.lower()
+    ), f"empty password must not trigger the default-password guard (stderr={res.stderr!r})"
 
 
 def test_install_sh_allows_empty_live_env_password(tmp_path: Path) -> None:
@@ -132,7 +145,9 @@ def test_install_sh_diagnostic_names_the_source(tmp_path: Path) -> None:
     """Codex review finding: the error message must name where the bad
     password came from (live env vs .env file), not always blame the file."""
     env_path = _write_env(tmp_path, password="a-real-password-please")
-    res = _run_validate(env_path, extra_env={"CFO_BOOTSTRAP_ADMIN_PASSWORD": "cfo-admin-dev"})
+    res = _run_validate(
+        env_path, extra_env={"CFO_BOOTSTRAP_ADMIN_PASSWORD": "cfo-admin-dev"}
+    )
     assert res.returncode != 0
     assert "live env" in res.stderr.lower(), (
         f"diagnostic must say 'live env' when the bad value came from env, "
@@ -149,14 +164,17 @@ def test_install_sh_validate_diagnostic_shape(tmp_path: Path, phrase: str) -> No
     """The diagnostic must include either 'default password' or a similar
     operator-facing phrase so the failure is self-explanatory."""
     import re
+
     env_path = _write_env(tmp_path, password=DEFAULT_PASSWORD)
     res = _run_validate(env_path)
     # At least one of the parametrized phrases must match — the OR is across
     # the parametrize set; we just check the literal here and rely on the
     # text checks in the aggregator for the regex variants.
     if phrase == "default password":
-        assert "default password" in res.stderr.lower(), \
-            f"stderr must include 'default password' (got {res.stderr!r})"
+        assert (
+            "default password" in res.stderr.lower()
+        ), f"stderr must include 'default password' (got {res.stderr!r})"
     else:
-        assert re.search(phrase, res.stderr, re.IGNORECASE), \
-            f"stderr must match {phrase!r} (got {res.stderr!r})"
+        assert re.search(
+            phrase, res.stderr, re.IGNORECASE
+        ), f"stderr must match {phrase!r} (got {res.stderr!r})"

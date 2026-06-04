@@ -35,7 +35,9 @@ from cfo_web.users import UserRow, get_user_store
 
 
 _ALLOWED_REQUIREMENT = frozenset({"mandatory", "recommended"})
-_ALLOWED_STATUS_FILTER = frozenset({"draft", "review", "approved", "rejected", "deprecated"})
+_ALLOWED_STATUS_FILTER = frozenset(
+    {"draft", "review", "approved", "rejected", "deprecated"}
+)
 
 
 def seed_bundle(
@@ -325,7 +327,7 @@ def _require_agent_bearer(request: Request) -> dict:
     auth = request.headers.get("authorization", "")
     if not auth.startswith("Bearer "):
         raise HTTPException(401, detail="bearer token required")
-    presented = auth[len("Bearer "):]
+    presented = auth[len("Bearer ") :]
 
     shared = os.environ.get("CFO_AGENT_TOKEN")
     if shared and presented == shared:
@@ -404,12 +406,14 @@ def _build_manifest_entry(
     files = []
     for f in skill.manifest_json.get("files", []) or []:
         path = f["path"]
-        files.append({
-            "path": path,
-            "sha256": f.get("sha256", ""),
-            "size_bytes": f.get("size_bytes", 0),
-            "url": f"/api/skills/content/{skill.name}/{skill.version}/{path}",
-        })
+        files.append(
+            {
+                "path": path,
+                "sha256": f.get("sha256", ""),
+                "size_bytes": f.get("size_bytes", 0),
+                "url": f"/api/skills/content/{skill.name}/{skill.version}/{path}",
+            }
+        )
     return {
         "name": skill.name,
         "version": skill.version,
@@ -437,7 +441,9 @@ def manifest(
     auth = _require_agent_bearer(request)
     if auth["kind"] == "user":
         user = _resolve_user_from_per_user_bearer(
-            auth["user"], account_uuid, enduser_id,
+            auth["user"],
+            account_uuid,
+            enduser_id,
         )
     else:
         user = _resolve_user_from_query(account_uuid, enduser_id)
@@ -470,7 +476,8 @@ def manifest(
             deprecated_flag = False
         else:
             in_grace = [
-                s for s in candidates
+                s
+                for s in candidates
                 if s.status == "deprecated" and not _is_past_grace(s, grace)
             ]
             if not in_grace:

@@ -28,6 +28,6 @@ def test_script_is_idempotent_against_already_running():
     """If healthz is already 200, the script must short-circuit so the gate
     can be called repeatedly without rebuilding."""
     text = SCRIPT.read_text()
-    assert "already" in text.lower() or "curl" in text or "wget" in text, (
-        "script should probe /healthz before re-launching"
-    )
+    assert (
+        "already" in text.lower() or "curl" in text or "wget" in text
+    ), "script should probe /healthz before re-launching"

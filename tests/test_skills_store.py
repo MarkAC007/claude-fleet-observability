@@ -41,8 +41,12 @@ def test_create_draft_returns_row_in_draft_state():
 def test_lifecycle_draft_to_review_to_approved():
     store = InMemorySkillsRegistryStore()
     s = store.create_draft(
-        name="security-review", version="1.0.0", requirement="mandatory",
-        owner_user_id=1, description="", manifest_json={"files": []},
+        name="security-review",
+        version="1.0.0",
+        requirement="mandatory",
+        owner_user_id=1,
+        description="",
+        manifest_json={"files": []},
     )
     s = store.submit(s.id, actor_user_id=1)
     assert s.status == "review"
@@ -56,8 +60,12 @@ def test_lifecycle_draft_to_review_to_approved():
 def test_lifecycle_review_to_rejected_then_back_to_draft():
     store = InMemorySkillsRegistryStore()
     s = store.create_draft(
-        name="weird-skill", version="0.1.0", requirement="recommended",
-        owner_user_id=2, description="", manifest_json={"files": []},
+        name="weird-skill",
+        version="0.1.0",
+        requirement="recommended",
+        owner_user_id=2,
+        description="",
+        manifest_json={"files": []},
     )
     s = store.submit(s.id, actor_user_id=2)
     s = store.reject(s.id, actor_user_id=99, reason="not aligned with policy")
@@ -72,8 +80,12 @@ def test_lifecycle_review_to_rejected_then_back_to_draft():
 def test_lifecycle_deprecate_from_approved():
     store = InMemorySkillsRegistryStore()
     s = store.create_draft(
-        name="legacy-skill", version="1.0.0", requirement="recommended",
-        owner_user_id=1, description="", manifest_json={"files": []},
+        name="legacy-skill",
+        version="1.0.0",
+        requirement="recommended",
+        owner_user_id=1,
+        description="",
+        manifest_json={"files": []},
     )
     s = store.submit(s.id, actor_user_id=1)
     s = store.approve(s.id, actor_user_id=99)
@@ -86,8 +98,12 @@ def test_lifecycle_deprecate_from_approved():
 def test_illegal_transition_raises():
     store = InMemorySkillsRegistryStore()
     s = store.create_draft(
-        name="x", version="1.0.0", requirement="mandatory",
-        owner_user_id=1, description="", manifest_json={"files": []},
+        name="x",
+        version="1.0.0",
+        requirement="mandatory",
+        owner_user_id=1,
+        description="",
+        manifest_json={"files": []},
     )
     # draft -> approved is illegal; must go via review.
     with pytest.raises(ValueError):
@@ -109,8 +125,11 @@ def test_illegal_transition_raises():
 def test_upsert_bundled_idempotent_keeps_lifecycle_state():
     store = InMemorySkillsRegistryStore()
     first = store.upsert_bundled(
-        name="b", version="1.0.0", requirement="mandatory",
-        description="bundled", manifest_json={"files": [{"path": "SKILL.md", "sha256": "a"}]},
+        name="b",
+        version="1.0.0",
+        requirement="mandatory",
+        description="bundled",
+        manifest_json={"files": [{"path": "SKILL.md", "sha256": "a"}]},
     )
     assert first.status == "approved"
     assert first.source == "bundled"
@@ -120,8 +139,11 @@ def test_upsert_bundled_idempotent_keeps_lifecycle_state():
     # Re-running seed must NOT clobber the deprecated status; only the
     # manifest_json may refresh.
     again = store.upsert_bundled(
-        name="b", version="1.0.0", requirement="mandatory",
-        description="bundled-different", manifest_json={"files": [{"path": "SKILL.md", "sha256": "b"}]},
+        name="b",
+        version="1.0.0",
+        requirement="mandatory",
+        description="bundled-different",
+        manifest_json={"files": [{"path": "SKILL.md", "sha256": "b"}]},
     )
     assert again.id == first.id
     assert again.status == "deprecated"
@@ -131,12 +153,19 @@ def test_upsert_bundled_idempotent_keeps_lifecycle_state():
 def test_list_filters_by_status_and_requirement():
     store = InMemorySkillsRegistryStore()
     store.upsert_bundled(
-        name="a", version="1.0.0", requirement="mandatory",
-        description="", manifest_json={"files": []},
+        name="a",
+        version="1.0.0",
+        requirement="mandatory",
+        description="",
+        manifest_json={"files": []},
     )
     store.create_draft(
-        name="c", version="1.0.0", requirement="recommended",
-        owner_user_id=1, description="", manifest_json={"files": []},
+        name="c",
+        version="1.0.0",
+        requirement="recommended",
+        owner_user_id=1,
+        description="",
+        manifest_json={"files": []},
     )
     assert {x.name for x in store.list(status="approved")} == {"a"}
     assert {x.name for x in store.list(status="draft")} == {"c"}
@@ -145,12 +174,27 @@ def test_list_filters_by_status_and_requirement():
 
 def test_latest_approved_returns_highest_version():
     store = InMemorySkillsRegistryStore()
-    store.upsert_bundled(name="x", version="1.0.0", requirement="mandatory",
-                         description="", manifest_json={"files": []})
-    store.upsert_bundled(name="x", version="1.2.0", requirement="mandatory",
-                         description="", manifest_json={"files": []})
-    store.upsert_bundled(name="x", version="1.1.0", requirement="mandatory",
-                         description="", manifest_json={"files": []})
+    store.upsert_bundled(
+        name="x",
+        version="1.0.0",
+        requirement="mandatory",
+        description="",
+        manifest_json={"files": []},
+    )
+    store.upsert_bundled(
+        name="x",
+        version="1.2.0",
+        requirement="mandatory",
+        description="",
+        manifest_json={"files": []},
+    )
+    store.upsert_bundled(
+        name="x",
+        version="1.1.0",
+        requirement="mandatory",
+        description="",
+        manifest_json={"files": []},
+    )
     latest = store.latest_approved("x")
     assert latest is not None
     assert latest.version == "1.2.0"

@@ -106,7 +106,9 @@ def test_delete_deactivates_and_audits(client_and_stores):
     actions = [a.action for a in audit_store.list_all()]
     assert "redaction_rules.create" in actions
     assert "redaction_rules.delete" in actions
-    delete_row = next(a for a in audit_store.list_all() if a.action == "redaction_rules.delete")
+    delete_row = next(
+        a for a in audit_store.list_all() if a.action == "redaction_rules.delete"
+    )
     assert delete_row.actor_user_id == 22
     assert delete_row.before_json["active"] is True
     assert delete_row.after_json["active"] is False
@@ -142,7 +144,9 @@ def test_member_cannot_crud_rules(client_and_stores):
         headers={"X-Auth-Role": "member"},
     )
     get = client.get("/api/admin/redaction/rules", headers={"X-Auth-Role": "member"})
-    delete = client.delete("/api/admin/redaction/rules/1", headers={"X-Auth-Role": "member"})
+    delete = client.delete(
+        "/api/admin/redaction/rules/1", headers={"X-Auth-Role": "member"}
+    )
     assert post.status_code == 403
     assert get.status_code == 403
     assert delete.status_code == 403

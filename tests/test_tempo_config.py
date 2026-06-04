@@ -24,7 +24,9 @@ def _config() -> dict:
 def test_tempo_has_otlp_grpc_and_http_receivers() -> None:
     cfg = _config()
     receivers = cfg["distributor"]["receivers"]
-    assert "otlp" in receivers, f"otlp receiver missing from distributor; got {receivers}"
+    assert (
+        "otlp" in receivers
+    ), f"otlp receiver missing from distributor; got {receivers}"
     protocols = receivers["otlp"]["protocols"]
     assert "grpc" in protocols, "otlp.grpc protocol missing"
     assert "http" in protocols, "otlp.http protocol missing"
@@ -33,7 +35,9 @@ def test_tempo_has_otlp_grpc_and_http_receivers() -> None:
 def test_tempo_local_storage_under_var_tempo() -> None:
     cfg = _config()
     backend = cfg["storage"]["trace"]["backend"]
-    assert backend == "local", f"backend must be 'local' for single-host v1; got {backend!r}"
+    assert (
+        backend == "local"
+    ), f"backend must be 'local' for single-host v1; got {backend!r}"
     local_path = cfg["storage"]["trace"]["local"]["path"]
     assert local_path.startswith("/var/tempo"), (
         f"local trace path must live under /var/tempo (the docker volume mount target); "

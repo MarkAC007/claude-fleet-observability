@@ -28,17 +28,17 @@ def test_otlp_receiver_on_grpc_and_http():
 def test_logs_pipeline_exports_to_clickhouse():
     cfg = _load()
     logs = cfg["service"]["pipelines"]["logs"]
-    assert any("clickhouse" in e for e in logs.get("exporters", [])), (
-        f"logs pipeline must export to clickhouse; got {logs.get('exporters')}"
-    )
+    assert any(
+        "clickhouse" in e for e in logs.get("exporters", [])
+    ), f"logs pipeline must export to clickhouse; got {logs.get('exporters')}"
 
 
 def test_metrics_pipeline_exports_to_prometheus():
     cfg = _load()
     metrics = cfg["service"]["pipelines"]["metrics"]
-    assert any("prometheus" in e for e in metrics.get("exporters", [])), (
-        f"metrics pipeline must export to prometheus; got {metrics.get('exporters')}"
-    )
+    assert any(
+        "prometheus" in e for e in metrics.get("exporters", [])
+    ), f"metrics pipeline must export to prometheus; got {metrics.get('exporters')}"
 
 
 def test_attributes_processor_drops_session_id_from_metrics_only():
@@ -60,14 +60,14 @@ def test_attributes_processor_drops_session_id_from_metrics_only():
         if "session.id" in keys:
             drop_proc = name
             break
-    assert drop_proc is not None, (
-        "metrics pipeline must include an attributes processor with a delete action for 'session.id'"
-    )
+    assert (
+        drop_proc is not None
+    ), "metrics pipeline must include an attributes processor with a delete action for 'session.id'"
 
     # The same processor name must NOT be present on the logs pipeline — events keep session.id.
-    assert drop_proc not in logs_procs, (
-        f"events pipeline must retain session.id; processor '{drop_proc}' leaked onto logs pipeline"
-    )
+    assert (
+        drop_proc not in logs_procs
+    ), f"events pipeline must retain session.id; processor '{drop_proc}' leaked onto logs pipeline"
 
 
 def test_attributes_processor_also_drops_user_email_from_metrics():
@@ -80,6 +80,6 @@ def test_attributes_processor_also_drops_user_email_from_metrics():
         for action in proc.get("actions", []):
             if action.get("action") == "delete":
                 keys_dropped.add(action.get("key"))
-    assert "user.email" in keys_dropped, (
-        f"metrics pipeline must also drop user.email; deleted keys = {keys_dropped}"
-    )
+    assert (
+        "user.email" in keys_dropped
+    ), f"metrics pipeline must also drop user.email; deleted keys = {keys_dropped}"

@@ -53,6 +53,7 @@ def factory_for(cur, conn=None):
     @contextmanager
     def factory():
         yield c
+
     return factory
 
 
@@ -70,7 +71,10 @@ def test_create_inserts_and_returns_entry():
     conn = FakeConn(cur)
     store = PgMcpAllowlistStore(factory_for(cur, conn))
     entry = store.create(
-        server_name="github", allowed=True, notes="repo CRUD", added_by_user_id=2,
+        server_name="github",
+        allowed=True,
+        notes="repo CRUD",
+        added_by_user_id=2,
     )
     assert entry.id == 1 and entry.server_name == "github" and entry.allowed is True
     sql, params = cur.executed[0]
@@ -94,10 +98,14 @@ def test_get_selects_by_id():
 def test_list_orders_by_server_name():
     from cfo_web.mcp_allowlist_store import PgMcpAllowlistStore
 
-    cur = FakeCursor(fetchall_results=[[
-        (1, "alpha", True, NOW, None, ""),
-        (2, "beta", False, NOW, None, ""),
-    ]])
+    cur = FakeCursor(
+        fetchall_results=[
+            [
+                (1, "alpha", True, NOW, None, ""),
+                (2, "beta", False, NOW, None, ""),
+            ]
+        ]
+    )
     store = PgMcpAllowlistStore(factory_for(cur))
     rows = store.list()
     assert [r.server_name for r in rows] == ["alpha", "beta"]

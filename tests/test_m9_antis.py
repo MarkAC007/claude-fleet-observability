@@ -38,9 +38,9 @@ def test_playwright_not_in_runtime_requirements() -> None:
 
 def test_playwright_in_dev_requirements() -> None:
     body = (REPO_ROOT / "requirements-dev.txt").read_text()
-    assert re.search(r"(?m)^playwright==", body), (
-        "playwright pin missing from requirements-dev.txt"
-    )
+    assert re.search(
+        r"(?m)^playwright==", body
+    ), "playwright pin missing from requirements-dev.txt"
 
 
 # ----------------------------- compose.yaml shape -------------------------
@@ -97,9 +97,9 @@ def test_doctor_imports_are_stdlib_only() -> None:
             if node.module:
                 imported.add(node.module.split(".")[0])
     forbidden = {name for name in imported if name not in _STDLIB_ALLOWLIST}
-    assert not forbidden, (
-        f"doctor.py imports non-allowlist modules: {sorted(forbidden)}"
-    )
+    assert (
+        not forbidden
+    ), f"doctor.py imports non-allowlist modules: {sorted(forbidden)}"
 
 
 def test_doctor_is_executable_and_python_shebang() -> None:
@@ -124,9 +124,9 @@ def test_install_sh_uses_bash_shebang() -> None:
 def test_install_sh_never_calls_sudo() -> None:
     body = (REPO_ROOT / "install.sh").read_text()
     # Whole-word match — embedded in `sudo-foo` would be a false positive.
-    assert not re.search(r"(?m)^\s*sudo\b", body), (
-        "install.sh must never require sudo — every step runs as the docker user."
-    )
+    assert not re.search(
+        r"(?m)^\s*sudo\b", body
+    ), "install.sh must never require sudo — every step runs as the docker user."
 
 
 def test_install_sh_no_sed_inline_without_backup() -> None:
@@ -164,9 +164,9 @@ def test_e2e_dir_exists_with_conftest() -> None:
 
 def test_e2e_dir_excluded_from_gitignored_screenshots() -> None:
     gitignore = (REPO_ROOT / ".gitignore").read_text()
-    assert "tests/e2e/_screenshots/" in gitignore, (
-        "tests/e2e/_screenshots/ must be gitignored — Playwright dumps PNGs there."
-    )
+    assert (
+        "tests/e2e/_screenshots/" in gitignore
+    ), "tests/e2e/_screenshots/ must be gitignored — Playwright dumps PNGs there."
 
 
 # ----------------------------- docs -----------------------------
@@ -211,6 +211,6 @@ def test_install_overrides_emits_sha_or_version_pinned_images(tmp_path) -> None:
         text = (tmp_path / overlay).read_text()
         assert ":latest" not in text, f"{overlay} contains :latest pin"
         # At least one `image:` line with a non-latest tag
-        assert re.search(r"image:\s*[\w./-]+:[^\s]+", text), (
-            f"{overlay} has no version-pinned image"
-        )
+        assert re.search(
+            r"image:\s*[\w./-]+:[^\s]+", text
+        ), f"{overlay} has no version-pinned image"

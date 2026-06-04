@@ -19,7 +19,9 @@ def _write(p: Path, content: str) -> None:
 
 
 def _make_bundle(root: Path):
-    _write(root / "manifest.yaml", """\
+    _write(
+        root / "manifest.yaml",
+        """\
 skills:
   - name: security-review
     version: 1.0.0
@@ -29,10 +31,18 @@ skills:
     version: 0.2.0
     requirement: recommended
     description: Apply a standard PR description template.
-""")
-    _write(root / "mandatory" / "security-review" / "SKILL.md", "# security-review SKILL.md\n")
-    _write(root / "mandatory" / "security-review" / "helper.sh", "#!/bin/bash\necho hi\n")
-    _write(root / "recommended" / "pr-template" / "SKILL.md", "# pr-template SKILL.md\n")
+""",
+    )
+    _write(
+        root / "mandatory" / "security-review" / "SKILL.md",
+        "# security-review SKILL.md\n",
+    )
+    _write(
+        root / "mandatory" / "security-review" / "helper.sh", "#!/bin/bash\necho hi\n"
+    )
+    _write(
+        root / "recommended" / "pr-template" / "SKILL.md", "# pr-template SKILL.md\n"
+    )
     return root
 
 
@@ -70,13 +80,16 @@ def test_load_bundle_computes_real_sha256(tmp_path):
 def test_load_bundle_missing_skill_dir_raises(tmp_path):
     """A skill declared in manifest.yaml without a corresponding mandatory/
     or recommended/ dir is a build error."""
-    _write(tmp_path / "manifest.yaml", """\
+    _write(
+        tmp_path / "manifest.yaml",
+        """\
 skills:
   - name: missing-skill
     version: 1.0.0
     requirement: mandatory
     description: nope
-""")
+""",
+    )
     with pytest.raises(FileNotFoundError):
         load_bundle(tmp_path)
 
@@ -97,5 +110,9 @@ def test_load_bundle_manifest_path_resolution(tmp_path):
     sec = next(s for s in skills if s.name == "security-review")
     # Should still be reading the manifest-declared mandatory/ side.
     skill_md = next(f for f in sec.files if f.path == "SKILL.md")
-    assert "WRONG" not in (root / "mandatory" / "security-review" / "SKILL.md").read_text()
-    assert skill_md.sha256 == hashlib.sha256(b"# security-review SKILL.md\n").hexdigest()
+    assert (
+        "WRONG" not in (root / "mandatory" / "security-review" / "SKILL.md").read_text()
+    )
+    assert (
+        skill_md.sha256 == hashlib.sha256(b"# security-review SKILL.md\n").hexdigest()
+    )

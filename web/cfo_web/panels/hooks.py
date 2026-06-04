@@ -49,10 +49,7 @@ def hooks_activity(
 
     sql, sql_params = ch_build(
         spec,
-        (
-            "SELECT event_name, session_id, Timestamp AS ts "
-            "FROM cfo.claude_events"
-        ),
+        ("SELECT event_name, session_id, Timestamp AS ts " "FROM cfo.claude_events"),
         event_names=["hook_execution_start", "hook_execution_complete"],
     )
     sql = sql + " ORDER BY ts ASC"

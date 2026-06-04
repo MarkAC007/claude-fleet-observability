@@ -84,8 +84,11 @@ def _direct_calls_audit_append(func: ast.AST) -> bool:
             continue
         cur: ast.AST = callee.value
         while True:
-            if isinstance(cur, ast.Call) and isinstance(cur.func, ast.Name) \
-                    and cur.func.id == "get_audit_log_store":
+            if (
+                isinstance(cur, ast.Call)
+                and isinstance(cur.func, ast.Name)
+                and cur.func.id == "get_audit_log_store"
+            ):
                 return True
             if isinstance(cur, ast.Attribute):
                 cur = cur.value
@@ -98,8 +101,11 @@ def _direct_calls_audit_append(func: ast.AST) -> bool:
 
 def _direct_calls_name(func: ast.AST, name: str) -> bool:
     for node in ast.walk(func):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
-                and node.func.id == name:
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == name
+        ):
             return True
     return False
 

@@ -47,9 +47,9 @@ def test_no_email_in_module(path: Path):
                 leaks.append(f"Str:{node.value!r}")
         elif isinstance(node, ast.alias) and "email" in (node.name or "").lower():
             leaks.append(f"Import:{node.name}")
-    assert not leaks, (
-        f"{path.relative_to(WEB)} must never reference email; found: {leaks}"
-    )
+    assert (
+        not leaks
+    ), f"{path.relative_to(WEB)} must never reference email; found: {leaks}"
 
 
 def test_no_smtplib_or_email_stdlib_import():
@@ -58,7 +58,12 @@ def test_no_smtplib_or_email_stdlib_import():
         if path.name == "__init__.py":
             continue
         src = path.read_text()
-        for forbidden in ("import smtplib", "import email", "from email", "from smtplib"):
-            assert forbidden not in src, (
-                f"{path.relative_to(WEB)} must not import {forbidden!r}"
-            )
+        for forbidden in (
+            "import smtplib",
+            "import email",
+            "from email",
+            "from smtplib",
+        ):
+            assert (
+                forbidden not in src
+            ), f"{path.relative_to(WEB)} must not import {forbidden!r}"

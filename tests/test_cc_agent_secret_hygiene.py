@@ -24,7 +24,9 @@ def fake_claim_server():
     canned = {"token": "PER-USER-BEARER-SECRET", "machine_id": "m1"}
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *a, **kw): return
+        def log_message(self, *a, **kw):
+            return
+
         def do_POST(self):
             length = int(self.headers.get("Content-Length", 0))
             self.rfile.read(length)
@@ -50,8 +52,10 @@ def _setup_linux_env(monkeypatch, tmp_path: Path):
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.delenv("APPDATA", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
     import cc_agent.machine as m
+
     fake = tmp_path / "machine-id"
     fake.write_text("stable-id\n")
     monkeypatch.setattr(m, "_LINUX_MACHINE_ID_PATH", str(fake))
@@ -73,9 +77,7 @@ def test_config_dir_created_mode_0700(tmp_path, monkeypatch, fake_claim_server):
     # Config dir was created with mode 0700; allow umask interference to widen
     # only the GROUP/OTHER bits via the lower-precedence default — assert
     # OTHER has no rwx.
-    assert mode & 0o007 == 0, (
-        f"config dir other-bits must be zero, got {oct(mode)}"
-    )
+    assert mode & 0o007 == 0, f"config dir other-bits must be zero, got {oct(mode)}"
 
 
 def test_token_file_mode_0600(tmp_path, monkeypatch, fake_claim_server):
@@ -115,7 +117,9 @@ def test_connect_atomic_replace_no_temp_leak(tmp_path, monkeypatch, fake_claim_s
     assert leftovers == [], f"temp token files left behind: {leftovers}"
 
 
-def test_daemon_log_does_not_leak_plaintext_token(tmp_path, monkeypatch, fake_claim_server):
+def test_daemon_log_does_not_leak_plaintext_token(
+    tmp_path, monkeypatch, fake_claim_server
+):
     """The daemon writes structured log lines; the per-user bearer must
     NEVER appear in them."""
     srv, _ = fake_claim_server
@@ -137,6 +141,4 @@ def test_daemon_log_does_not_leak_plaintext_token(tmp_path, monkeypatch, fake_cl
 
     run_daemon(api_url=None, skills_dir=str(tmp_path / "skills"), interval=0.0)
     log = (tmp_path / ".config" / "cc-agent" / "cc-agent.log").read_text()
-    assert "PER-USER-BEARER-SECRET" not in log, (
-        "daemon log leaked plaintext bearer"
-    )
+    assert "PER-USER-BEARER-SECRET" not in log, "daemon log leaked plaintext bearer"

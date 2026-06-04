@@ -69,10 +69,12 @@ def _read_state(state_path: Path) -> dict:
 
 def _write_state(state_path: Path, owned: list[str]) -> None:
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(
-        {"owned": sorted(set(owned)), "last_run": int(time.time())},
-        indent=2,
-    ))
+    state_path.write_text(
+        json.dumps(
+            {"owned": sorted(set(owned)), "last_run": int(time.time())},
+            indent=2,
+        )
+    )
 
 
 def _headers(ctx: ReconcileContext) -> dict[str, str]:

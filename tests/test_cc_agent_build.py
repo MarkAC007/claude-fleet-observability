@@ -33,11 +33,16 @@ def built_pyz(tmp_path):
     # Build via shiv's CLI for fidelity with build.sh.
     r = subprocess.run(
         [
-            sys.executable, "-m", "shiv",
-            "-c", "cc-agent",
-            "-o", str(out),
+            sys.executable,
+            "-m",
+            "shiv",
+            "-c",
+            "cc-agent",
+            "-o",
+            str(out),
             "--reproducible",
-            "-p", "/usr/bin/env python3",
+            "-p",
+            "/usr/bin/env python3",
             str(AGENT_ROOT),
         ],
         capture_output=True,
@@ -56,16 +61,16 @@ def test_built_pyz_contains_cc_agent_and_deps(built_pyz):
     with zipfile.ZipFile(built_pyz) as z:
         names = z.namelist()
         # cc_agent package present.
-        assert any("cc_agent/__init__.py" in n for n in names), (
-            "cc_agent package missing from bundle"
-        )
+        assert any(
+            "cc_agent/__init__.py" in n for n in names
+        ), "cc_agent package missing from bundle"
         # httpx and pydantic bundled by shiv (top-level dirs in the _bootstrap/site-packages).
-        assert any("/httpx/" in n or n.startswith("httpx/") for n in names), (
-            "httpx missing from shiv bundle"
-        )
-        assert any("/pydantic/" in n or n.startswith("pydantic/") for n in names), (
-            "pydantic missing from shiv bundle"
-        )
+        assert any(
+            "/httpx/" in n or n.startswith("httpx/") for n in names
+        ), "httpx missing from shiv bundle"
+        assert any(
+            "/pydantic/" in n or n.startswith("pydantic/") for n in names
+        ), "pydantic missing from shiv bundle"
 
 
 def test_built_pyz_version_exit_zero(built_pyz):
@@ -83,5 +88,6 @@ def test_build_sh_exists_and_executable():
     assert bs.exists()
     import os
     import stat
+
     mode = stat.S_IMODE(os.stat(bs).st_mode)
     assert mode & 0o100, f"build.sh must be user-executable, got {oct(mode)}"

@@ -69,7 +69,9 @@ class RedactionRule:
 
 class TelemetrySettingsStore(Protocol):
     def get(self) -> TelemetrySettings: ...
-    def update(self, new: TelemetrySettings, actor_user_id: int | None) -> TelemetrySettings: ...
+    def update(
+        self, new: TelemetrySettings, actor_user_id: int | None
+    ) -> TelemetrySettings: ...
 
 
 class RedactionRulesStore(Protocol):
@@ -95,7 +97,9 @@ class InMemoryTelemetrySettingsStore:
     def get(self) -> TelemetrySettings:
         return self._row
 
-    def update(self, new: TelemetrySettings, actor_user_id: int | None) -> TelemetrySettings:
+    def update(
+        self, new: TelemetrySettings, actor_user_id: int | None
+    ) -> TelemetrySettings:
         # actor_user_id is recorded by callers via audit_log; the store itself
         # only needs to swap the row.
         self._row = new
@@ -117,9 +121,13 @@ class InMemoryRedactionRulesStore:
         created_by_user_id: int | None,
     ) -> RedactionRule:
         if surface not in ALLOWED_SURFACES:
-            raise ValueError(f"unknown surface: {surface!r} (allowed: {sorted(ALLOWED_SURFACES)})")
+            raise ValueError(
+                f"unknown surface: {surface!r} (allowed: {sorted(ALLOWED_SURFACES)})"
+            )
         if action not in ALLOWED_ACTIONS:
-            raise ValueError(f"unknown action: {action!r} (allowed: {sorted(ALLOWED_ACTIONS)})")
+            raise ValueError(
+                f"unknown action: {action!r} (allowed: {sorted(ALLOWED_ACTIONS)})"
+            )
         rule = RedactionRule(
             id=self._next_id,
             surface=surface,
@@ -216,8 +224,12 @@ class PgTelemetrySettingsStore:
                     "RETURNING log_user_prompts, log_tool_details, log_tool_content, "
                     "otlp_endpoint, otlp_protocol, otlp_headers",
                     (
-                        new.log_user_prompts, new.log_tool_details, new.log_tool_content,
-                        new.otlp_endpoint, new.otlp_protocol, new.otlp_headers,
+                        new.log_user_prompts,
+                        new.log_tool_details,
+                        new.log_tool_content,
+                        new.otlp_endpoint,
+                        new.otlp_protocol,
+                        new.otlp_headers,
                         actor_user_id,
                     ),
                 )
@@ -237,8 +249,13 @@ class PgRedactionRulesStore:
     @staticmethod
     def _row(t: tuple) -> RedactionRule:
         return RedactionRule(
-            id=t[0], surface=t[1], action=t[2], target_attr=t[3],
-            pattern=t[4], active=bool(t[5]), created_by_user_id=t[6],
+            id=t[0],
+            surface=t[1],
+            action=t[2],
+            target_attr=t[3],
+            pattern=t[4],
+            active=bool(t[5]),
+            created_by_user_id=t[6],
         )
 
     def create(
@@ -270,8 +287,12 @@ class PgRedactionRulesStore:
                 hit = cur.fetchone()
             conn.commit()
         return RedactionRule(
-            id=hit[0], surface=surface, action=action,
-            target_attr=target_attr, pattern=pattern, active=True,
+            id=hit[0],
+            surface=surface,
+            action=action,
+            target_attr=target_attr,
+            pattern=pattern,
+            active=True,
             created_by_user_id=created_by_user_id,
         )
 

@@ -78,9 +78,9 @@ class _StackHandler(BaseHTTPRequestHandler):
             self.server.bootstrap_received.append(json.loads(raw))  # type: ignore[attr-defined]
             self._reply(
                 200,
-                json.dumps({"email": json.loads(raw).get("email"), "role": "admin"}).encode(
-                    "utf-8"
-                ),
+                json.dumps(
+                    {"email": json.loads(raw).get("email"), "role": "admin"}
+                ).encode("utf-8"),
             )
             return
         self._reply(404, b"")
@@ -124,9 +124,7 @@ def _write_env(path: Path, issuer: str) -> None:
     path.write_text("\n".join(f"{k}={v}" for k, v in pairs.items()) + "\n")
 
 
-def test_main_runs_full_flow_with_stubbed_docker(
-    tmp_path, stack_server
-) -> None:
+def test_main_runs_full_flow_with_stubbed_docker(tmp_path, stack_server) -> None:
     server, base = stack_server
     env_path = tmp_path / ".env"
     _write_env(env_path, base)
@@ -161,9 +159,9 @@ def test_main_runs_full_flow_with_stubbed_docker(
         cwd=tmp_path,
         timeout=20,
     )
-    assert result.returncode == 0, (
-        f"main flow failed; stdout={result.stdout!r} stderr={result.stderr!r}"
-    )
+    assert (
+        result.returncode == 0
+    ), f"main flow failed; stdout={result.stdout!r} stderr={result.stderr!r}"
     # validate ran
     assert ".env validates" in result.stdout
     # bootstrap-admin produced a code
@@ -245,35 +243,49 @@ def test_main_writes_first_run_flag(tmp_path, stack_server) -> None:
     }
     result = subprocess.run(
         [
-            "bash", str(INSTALL),
-            "--profile", "minimal",
-            "--admin-email", "admin@example.com",
+            "bash",
+            str(INSTALL),
+            "--profile",
+            "minimal",
+            "--admin-email",
+            "admin@example.com",
         ],
-        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=20,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=tmp_path,
+        timeout=20,
     )
     assert result.returncode == 0, result.stderr
     contents = env_path.read_text()
-    assert "CFO_FIRST_RUN=1" in contents, (
-        f"CFO_FIRST_RUN=1 not added to .env after main run:\n{contents}"
-    )
-    assert contents.count("CFO_FIRST_RUN=") == 1, (
-        f"CFO_FIRST_RUN should appear exactly once:\n{contents}"
-    )
+    assert (
+        "CFO_FIRST_RUN=1" in contents
+    ), f"CFO_FIRST_RUN=1 not added to .env after main run:\n{contents}"
+    assert (
+        contents.count("CFO_FIRST_RUN=") == 1
+    ), f"CFO_FIRST_RUN should appear exactly once:\n{contents}"
 
     # Second run: still exactly one CFO_FIRST_RUN= line (idempotent).
     result2 = subprocess.run(
         [
-            "bash", str(INSTALL),
-            "--profile", "minimal",
-            "--admin-email", "admin@example.com",
+            "bash",
+            str(INSTALL),
+            "--profile",
+            "minimal",
+            "--admin-email",
+            "admin@example.com",
         ],
-        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=20,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=tmp_path,
+        timeout=20,
     )
     assert result2.returncode == 0, result2.stderr
     contents2 = env_path.read_text()
-    assert contents2.count("CFO_FIRST_RUN=") == 1, (
-        f"CFO_FIRST_RUN duplicated on second run:\n{contents2}"
-    )
+    assert (
+        contents2.count("CFO_FIRST_RUN=") == 1
+    ), f"CFO_FIRST_RUN duplicated on second run:\n{contents2}"
 
 
 def test_main_force_recreates_only_web_service(tmp_path, stack_server) -> None:
@@ -299,11 +311,18 @@ def test_main_force_recreates_only_web_service(tmp_path, stack_server) -> None:
     }
     result = subprocess.run(
         [
-            "bash", str(INSTALL),
-            "--profile", "minimal",
-            "--admin-email", "admin@example.com",
+            "bash",
+            str(INSTALL),
+            "--profile",
+            "minimal",
+            "--admin-email",
+            "admin@example.com",
         ],
-        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=20,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=tmp_path,
+        timeout=20,
     )
     assert result.returncode == 0, result.stderr
     calls = log.read_text() if log.exists() else ""
@@ -320,10 +339,9 @@ def test_main_force_recreates_only_web_service(tmp_path, stack_server) -> None:
     # Guard the negative shape explicitly: --force-recreate followed by
     # something that is not `web` (or a flag) would fail this Anti.
     import re as _re
+
     bare = _re.search(r"--force-recreate(?!\s+web\b)", final_up)
-    assert not bare, (
-        f"--force-recreate must be followed by `web`; got: {final_up!r}"
-    )
+    assert not bare, f"--force-recreate must be followed by `web`; got: {final_up!r}"
 
 
 def test_main_requires_admin_email(tmp_path, stack_server) -> None:

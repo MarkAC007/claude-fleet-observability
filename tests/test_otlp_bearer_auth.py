@@ -80,6 +80,6 @@ def test_compose_passes_agent_token_to_otel_collector():
         "(GH #51)"
     )
     val = str(env["CFO_AGENT_TOKEN"])
-    assert "${CFO_AGENT_TOKEN" in val, (
-        f"otel-collector CFO_AGENT_TOKEN must come from host env; got {val!r}"
-    )
+    assert (
+        "${CFO_AGENT_TOKEN" in val
+    ), f"otel-collector CFO_AGENT_TOKEN must come from host env; got {val!r}"

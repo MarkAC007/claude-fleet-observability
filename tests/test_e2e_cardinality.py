@@ -35,7 +35,9 @@ def _bring_up():
     _wait_healthz("http://localhost:7780/healthz", timeout=60)
 
 
-def _otlp_metric_payload(session_id: str, metric_name: str = "claude_code.session.count") -> dict:
+def _otlp_metric_payload(
+    session_id: str, metric_name: str = "claude_code.session.count"
+) -> dict:
     """Minimal OTLP metrics JSON: one sum metric carrying session.id as an attribute."""
     ts_ns = int(time.time() * 1e9)
     return {
@@ -43,7 +45,10 @@ def _otlp_metric_payload(session_id: str, metric_name: str = "claude_code.sessio
             {
                 "resource": {
                     "attributes": [
-                        {"key": "service.name", "value": {"stringValue": "claude-code"}},
+                        {
+                            "key": "service.name",
+                            "value": {"stringValue": "claude-code"},
+                        },
                     ]
                 },
                 "scopeMetrics": [
@@ -61,9 +66,22 @@ def _otlp_metric_payload(session_id: str, metric_name: str = "claude_code.sessio
                                             "timeUnixNano": str(ts_ns),
                                             "startTimeUnixNano": str(ts_ns),
                                             "attributes": [
-                                                {"key": "session.id", "value": {"stringValue": session_id}},
-                                                {"key": "user.email", "value": {"stringValue": "alice@example.com"}},
-                                                {"key": "model", "value": {"stringValue": "sonnet"}},
+                                                {
+                                                    "key": "session.id",
+                                                    "value": {
+                                                        "stringValue": session_id
+                                                    },
+                                                },
+                                                {
+                                                    "key": "user.email",
+                                                    "value": {
+                                                        "stringValue": "alice@example.com"
+                                                    },
+                                                },
+                                                {
+                                                    "key": "model",
+                                                    "value": {"stringValue": "sonnet"},
+                                                },
                                             ],
                                         }
                                     ],
@@ -79,6 +97,7 @@ def _otlp_metric_payload(session_id: str, metric_name: str = "claude_code.sessio
 
 def _post_otlp_metrics(payload: dict):
     import os as _os
+
     token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     req = urllib.request.Request(
         "http://localhost:7780/v1/metrics",
@@ -101,8 +120,16 @@ def _scrape_collector_prom():
     """Read the collector's /metrics page via the prometheus container (has wget)."""
     out = subprocess.run(
         [
-            "docker", "compose", "exec", "-T", "prometheus",
-            "wget", "-q", "-O", "-", "http://otel-collector:8889/metrics",
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "prometheus",
+            "wget",
+            "-q",
+            "-O",
+            "-",
+            "http://otel-collector:8889/metrics",
         ],
         cwd=REPO,
         check=True,
@@ -123,17 +150,22 @@ def test_session_id_and_email_not_in_prometheus_labels():
 
     scrape = _scrape_collector_prom()
     # The synthetic metric must appear …
-    assert "claude_code_session_count" in scrape or "claude_code.session.count" in scrape, (
-        f"metric not seen in /metrics scrape; got first 500 chars: {scrape[:500]}"
-    )
+    assert (
+        "claude_code_session_count" in scrape or "claude_code.session.count" in scrape
+    ), f"metric not seen in /metrics scrape; got first 500 chars: {scrape[:500]}"
     # … but the line carrying it must NOT include the session_id label or the
     # user_email label — §16 cardinality + §9 PII default.
     metric_lines = [
-        line for line in scrape.splitlines()
+        line
+        for line in scrape.splitlines()
         if line.startswith(("claude_code_session_count", "claude_code.session.count"))
         and not line.startswith("#")
     ]
     assert metric_lines, "no claude_code session-count series in scrape"
     for line in metric_lines:
-        assert "session_id=" not in line, f"session_id leaked into metric labels: {line}"
-        assert "user_email=" not in line, f"user_email leaked into metric labels: {line}"
+        assert (
+            "session_id=" not in line
+        ), f"session_id leaked into metric labels: {line}"
+        assert (
+            "user_email=" not in line
+        ), f"user_email leaked into metric labels: {line}"

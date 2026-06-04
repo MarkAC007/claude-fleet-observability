@@ -49,9 +49,7 @@ def _agent_token() -> str:
     return token
 
 
-def test_submit_approve_then_reconcile(
-    admin_session, live_url: str, tmp_path
-) -> None:
+def test_submit_approve_then_reconcile(admin_session, live_url: str, tmp_path) -> None:
     # 1. Create a draft using a unique name so test re-runs don't collide.
     name = f"m9-e2e-skill-{int(time.time())}"
     create = admin_session.request.post(
@@ -104,14 +102,12 @@ def test_submit_approve_then_reconcile(
         text=True,
         timeout=20,
     )
-    assert result.returncode == 0, (
-        f"reconcile-skills.py failed; stdout={result.stdout!r} stderr={result.stderr!r}"
-    )
+    assert (
+        result.returncode == 0
+    ), f"reconcile-skills.py failed; stdout={result.stdout!r} stderr={result.stderr!r}"
     # Manifest fetch + ownership state file landed.
     state_file = skills_dir / ".cfo-reconcile.json"
-    assert state_file.exists(), (
-        f"reconciler ran but did not write {state_file}"
-    )
+    assert state_file.exists(), f"reconciler ran but did not write {state_file}"
 
 
 def test_reconciler_rejects_bad_bearer(live_url: str, tmp_path) -> None:

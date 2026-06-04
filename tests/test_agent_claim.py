@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture(autouse=True)
 def _reset_stores():
     from cfo_web import agent_tokens
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     yield
 
@@ -32,6 +33,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -57,6 +59,7 @@ def test_claim_exchanges_otc_for_token(client):
     assert body["machine_id"] == "mach-A"
     # Token row landed in the store.
     from cfo_web.agent_tokens import get_agent_token_store
+
     store = get_agent_token_store()
     row = store.lookup_token(body["token"])
     assert row is not None
@@ -89,6 +92,7 @@ def test_claim_expired_returns_410(client, monkeypatch):
     code = _issue_code(client)
     # Force expiry by mutating the underlying claim row.
     from cfo_web.agent_tokens import get_agent_token_store
+
     store = get_agent_token_store()
     row = next(iter(store._claim_rows.values()))
     row.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
@@ -101,6 +105,7 @@ def test_claim_expired_returns_410(client, monkeypatch):
 
 def test_claim_writes_audit_row_without_plaintext(client):
     from cfo_web.audit_log import get_audit_log_store
+
     code = _issue_code(client, uid=7)
     resp = client.post(
         "/api/agent/claim",
@@ -108,7 +113,9 @@ def test_claim_writes_audit_row_without_plaintext(client):
     )
     assert resp.status_code == 201
     token = resp.json()["token"]
-    issues = [r for r in get_audit_log_store().list_all() if r.action == "agent_token_issue"]
+    issues = [
+        r for r in get_audit_log_store().list_all() if r.action == "agent_token_issue"
+    ]
     assert issues, "audit row missing for agent_token_issue"
     audit = issues[-1]
     # Plaintext token MUST NOT appear anywhere in the audit row's payload.

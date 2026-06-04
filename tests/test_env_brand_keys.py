@@ -51,7 +51,9 @@ def _web_env() -> dict[str, str]:
                 k, v = item.split("=", 1)
                 out[k.strip()] = v.strip()
         return out
-    assert isinstance(env, dict), f"web.environment must be dict or list; got {type(env)}"
+    assert isinstance(
+        env, dict
+    ), f"web.environment must be dict or list; got {type(env)}"
     return {str(k): str(v) for k, v in env.items()}
 
 
@@ -84,9 +86,9 @@ def test_compose_web_mounts_brand_dir_readonly():
     vols = [str(v) for v in web.get("volumes", [])]
     brand = [v for v in vols if "./brand" in v and "/app/brand" in v]
     assert brand, f"web must bind-mount ./brand to /app/brand; volumes={vols}"
-    assert any(":ro" in v for v in brand), (
-        f"web ./brand mount must be read-only (:ro); got {brand}"
-    )
+    assert any(
+        ":ro" in v for v in brand
+    ), f"web ./brand mount must be read-only (:ro); got {brand}"
 
 
 def test_brand_directory_exists_with_gitkeep():

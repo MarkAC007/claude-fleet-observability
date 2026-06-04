@@ -28,8 +28,12 @@ def audit_store_with_dangerous_cells():
     audit_mod.set_audit_log_store(store)
     base = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
     seed = [
-        dict(actor_user_id=1, action="brand.update", target_type="brand", target_id="1"),
-        dict(actor_user_id=2, action="=CMD()|notepad", target_type="evil", target_id="x"),
+        dict(
+            actor_user_id=1, action="brand.update", target_type="brand", target_id="1"
+        ),
+        dict(
+            actor_user_id=2, action="=CMD()|notepad", target_type="evil", target_id="x"
+        ),
         dict(actor_user_id=3, action="-2+3", target_type="mcp", target_id="ctx7"),
         dict(actor_user_id=4, action="+SUM(1,2)", target_type="mcp", target_id="ctx8"),
         dict(actor_user_id=5, action="@cmd", target_type="mcp", target_id="ctx9"),
@@ -48,7 +52,7 @@ def test_csv_export_content_type(audit_store_with_dangerous_cells, admin_headers
         r = c.get("/api/audit-log?format=csv", headers=admin_headers)
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/csv")
-    assert 'audit-log.csv' in r.headers.get("content-disposition", "")
+    assert "audit-log.csv" in r.headers.get("content-disposition", "")
 
 
 def test_csv_export_has_header_row(audit_store_with_dangerous_cells, admin_headers):
@@ -57,12 +61,20 @@ def test_csv_export_has_header_row(audit_store_with_dangerous_cells, admin_heade
     reader = csv.reader(io.StringIO(r.text))
     rows = list(reader)
     assert rows[0] == [
-        "id", "actor_user_id", "action", "target_type", "target_id",
-        "before_json", "after_json", "at",
+        "id",
+        "actor_user_id",
+        "action",
+        "target_type",
+        "target_id",
+        "before_json",
+        "after_json",
+        "at",
     ]
 
 
-def test_csv_export_row_count_matches_query(audit_store_with_dangerous_cells, admin_headers):
+def test_csv_export_row_count_matches_query(
+    audit_store_with_dangerous_cells, admin_headers
+):
     with TestClient(app) as c:
         r = c.get("/api/audit-log?format=csv", headers=admin_headers)
     reader = csv.reader(io.StringIO(r.text))
@@ -71,7 +83,9 @@ def test_csv_export_row_count_matches_query(audit_store_with_dangerous_cells, ad
     assert len(rows) == 6
 
 
-def test_csv_export_formula_injection_guard(audit_store_with_dangerous_cells, admin_headers):
+def test_csv_export_formula_injection_guard(
+    audit_store_with_dangerous_cells, admin_headers
+):
     with TestClient(app) as c:
         r = c.get("/api/audit-log?format=csv", headers=admin_headers)
     reader = csv.reader(io.StringIO(r.text))

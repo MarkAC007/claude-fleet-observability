@@ -31,14 +31,14 @@ def test_dockerfile_uses_glob_copy_for_modules():
                 # (Single file with .py is also wrong — should be glob.)
                 py_files = [s for s in srcs.split() if s.endswith(".py")]
                 if py_files:
-                    assert any("*" in s for s in py_files), (
-                        f"Dockerfile enumerates py files instead of glob: {line!r}"
-                    )
+                    assert any(
+                        "*" in s for s in py_files
+                    ), f"Dockerfile enumerates py files instead of glob: {line!r}"
 
 
 def test_dockerfile_does_not_bind_docker_socket():
     """memory:architecture — no docker-socket bind into web container."""
     text = DOCKERFILE.read_text()
-    assert "/var/run/docker.sock" not in text, (
-        "Dockerfile must not bind /var/run/docker.sock"
-    )
+    assert (
+        "/var/run/docker.sock" not in text
+    ), "Dockerfile must not bind /var/run/docker.sock"

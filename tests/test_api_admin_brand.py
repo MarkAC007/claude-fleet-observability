@@ -42,6 +42,7 @@ def client(monkeypatch):
     import cfo_web.app as app_mod
     import cfo_web.audit_log as al_mod
     import cfo_web.brand_store as bs_mod
+
     bs_mod.set_brand_store(bs_mod.InMemoryBrandStore())
     al_mod.set_audit_log_store(al_mod.InMemoryAuditLogStore())
     importlib.reload(app_mod)

@@ -18,7 +18,6 @@ import sys
 from pathlib import Path
 
 
-
 REPO = Path(__file__).resolve().parent.parent
 AGENT_PKG = REPO / "bin" / "cc-agent" / "cc_agent"
 AGENT_ROOT = REPO / "bin" / "cc-agent"
@@ -125,6 +124,6 @@ def test_pyproject_declares_only_v1_deps():
     assert not bad, f"cc-agent declares forbidden dep(s): {bad}"
     # Must declare entry-point.
     scripts = data.get("project", {}).get("scripts", {})
-    assert scripts.get("cc-agent") == "cc_agent.cli:main", (
-        "[project.scripts] cc-agent entry point missing or wrong"
-    )
+    assert (
+        scripts.get("cc-agent") == "cc_agent.cli:main"
+    ), "[project.scripts] cc-agent entry point missing or wrong"

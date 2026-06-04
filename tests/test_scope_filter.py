@@ -21,9 +21,7 @@ def test_admin_spec_unchanged():
 
 def test_member_with_account_uuid_overwrites_identity():
     incoming = FilterSpec(account_uuids=["acc_OTHER"])  # attempt to widen
-    out = scope_to_filter(
-        incoming, AuthCtx(role="member", account_uuid="acc_SELF")
-    )
+    out = scope_to_filter(incoming, AuthCtx(role="member", account_uuid="acc_SELF"))
     assert out.account_uuids == ["acc_SELF"]
     assert out.enduser_ids == []
     assert out.deny_all is False
@@ -41,9 +39,7 @@ def test_member_with_enduser_id_overwrites_identity():
 
 def test_viewer_with_account_uuid_same_as_member():
     incoming = FilterSpec()
-    out = scope_to_filter(
-        incoming, AuthCtx(role="viewer", account_uuid="acc_V")
-    )
+    out = scope_to_filter(incoming, AuthCtx(role="viewer", account_uuid="acc_V"))
     assert out.account_uuids == ["acc_V"]
     assert out.deny_all is False
 
@@ -58,9 +54,7 @@ def test_member_without_telemetry_link_denies_all():
 
 def test_member_preserves_non_identity_filters():
     incoming = FilterSpec(team="platform", app_entrypoint="cli", source="claude_code")
-    out = scope_to_filter(
-        incoming, AuthCtx(role="member", account_uuid="acc_M")
-    )
+    out = scope_to_filter(incoming, AuthCtx(role="member", account_uuid="acc_M"))
     assert out.account_uuids == ["acc_M"]
     assert out.team == "platform"
     assert out.app_entrypoint == "cli"
@@ -82,7 +76,8 @@ def test_non_admin_in_team_sees_only_own_data():
         account_uuids=["acc_alice", "acc_bob"],
     )
     out = scope_to_filter(
-        spec, AuthCtx(role="member", account_uuid="acc_alice"),
+        spec,
+        AuthCtx(role="member", account_uuid="acc_alice"),
     )
     assert out.deny_all is False
     assert out.account_uuids == ["acc_alice"]
@@ -100,7 +95,8 @@ def test_non_admin_not_in_team_denied():
         account_uuids=["acc_alice", "acc_bob"],
     )
     out = scope_to_filter(
-        spec, AuthCtx(role="member", account_uuid="acc_carol"),
+        spec,
+        AuthCtx(role="member", account_uuid="acc_carol"),
     )
     assert out.deny_all is True
     assert out.account_uuids == []
@@ -119,7 +115,8 @@ def test_non_admin_in_team_via_enduser_id_sees_only_own_data():
         enduser_ids=["carol@x"],
     )
     out = scope_to_filter(
-        spec, AuthCtx(role="member", enduser_id="carol@x"),
+        spec,
+        AuthCtx(role="member", enduser_id="carol@x"),
     )
     assert out.deny_all is False
     assert out.enduser_ids == ["carol@x"]
@@ -133,9 +130,7 @@ def test_scope_module_source_never_references_email():
     import ast
     from pathlib import Path
 
-    src_path = (
-        Path(__file__).resolve().parent.parent / "web" / "cfo_web" / "scope.py"
-    )
+    src_path = Path(__file__).resolve().parent.parent / "web" / "cfo_web" / "scope.py"
     tree = ast.parse(src_path.read_text())
     found: list[str] = []
     for node in ast.walk(tree):

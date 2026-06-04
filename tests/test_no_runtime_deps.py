@@ -28,9 +28,9 @@ def test_no_setup_cfg_install_requires():
     if not setup_cfg.exists():
         pytest.skip("no setup.cfg")
     text = setup_cfg.read_text()
-    assert "install_requires" not in text or "install_requires =\n" in text, (
-        "M1 must not list runtime install_requires"
-    )
+    assert (
+        "install_requires" not in text or "install_requires =\n" in text
+    ), "M1 must not list runtime install_requires"
 
 
 def test_no_requirements_txt_runtime_deps():
@@ -39,7 +39,8 @@ def test_no_requirements_txt_runtime_deps():
         pytest.skip("no requirements.txt — fine")
     # If a requirements.txt is added later, it must be empty or only comments.
     lines = [
-        ln.strip() for ln in req.read_text().splitlines()
+        ln.strip()
+        for ln in req.read_text().splitlines()
         if ln.strip() and not ln.strip().startswith("#")
     ]
     assert not lines, f"requirements.txt must stay empty for M1; got: {lines}"

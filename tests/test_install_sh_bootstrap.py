@@ -114,9 +114,9 @@ def test_bootstrap_admin_calls_init_first_then_bootstrap(
         cwd=tmp_path,
         timeout=10,
     )
-    assert result.returncode == 0, (
-        f"bootstrap-admin failed; stdout={result.stdout!r} stderr={result.stderr!r}"
-    )
+    assert (
+        result.returncode == 0
+    ), f"bootstrap-admin failed; stdout={result.stdout!r} stderr={result.stderr!r}"
 
     # /init is the first POST; /bootstrap is the second.
     assert len(server.received) == 2, server.received
@@ -128,9 +128,9 @@ def test_bootstrap_admin_calls_init_first_then_bootstrap(
     match = CODE_RE.search(result.stdout)
     assert match, f"no ONE_TIME_CODE line in stdout: {result.stdout!r}"
     code = match.group(1)
-    assert code == SERVER_MINTED_CODE, (
-        f"stdout code {code!r} does not match server-minted {SERVER_MINTED_CODE!r}"
-    )
+    assert (
+        code == SERVER_MINTED_CODE
+    ), f"stdout code {code!r} does not match server-minted {SERVER_MINTED_CODE!r}"
 
     _path, body = server.received[1]
     assert body.get("email") == "admin@example.com"
@@ -139,9 +139,9 @@ def test_bootstrap_admin_calls_init_first_then_bootstrap(
     # The code never lands on disk under cwd.
     for p in tmp_path.rglob("*"):
         if p.is_file():
-            assert SERVER_MINTED_CODE not in p.read_text(errors="ignore"), (
-                f"one-time code leaked into {p}"
-            )
+            assert SERVER_MINTED_CODE not in p.read_text(
+                errors="ignore"
+            ), f"one-time code leaked into {p}"
 
 
 def test_bootstrap_admin_propagates_init_403_as_nonzero_exit(

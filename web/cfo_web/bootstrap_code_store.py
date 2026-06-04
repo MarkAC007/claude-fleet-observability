@@ -44,9 +44,7 @@ class InMemoryBootstrapCodeStore:
             raise RuntimeError("bootstrap code already consumed")
         if self._minted is not None:
             raise RuntimeError("bootstrap code already minted")
-        self._minted = "".join(
-            secrets.choice(_BASE32) for _ in range(_CODE_LEN)
-        )
+        self._minted = "".join(secrets.choice(_BASE32) for _ in range(_CODE_LEN))
         return self._minted
 
     def consume(self, code: str) -> bool:

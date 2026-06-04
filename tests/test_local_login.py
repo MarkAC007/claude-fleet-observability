@@ -1,10 +1,10 @@
 """Local-account fallback for bootstrap admin (DESIGN §5):
 
-  - On startup, if CFO_BOOTSTRAP_ADMIN_EMAIL / _PASSWORD are set and the
-    local_accounts table is empty, seed a bcrypt-hashed admin row + linked
-    users row (role=admin, account_uuid/enduser_id NULL).
-  - POST /auth/local accepts email + password (form), validates against the
-    stored bcrypt hash, issues a session cookie on success.
+- On startup, if CFO_BOOTSTRAP_ADMIN_EMAIL / _PASSWORD are set and the
+  local_accounts table is empty, seed a bcrypt-hashed admin row + linked
+  users row (role=admin, account_uuid/enduser_id NULL).
+- POST /auth/local accepts email + password (form), validates against the
+  stored bcrypt hash, issues a session cookie on success.
 """
 
 from __future__ import annotations
@@ -91,9 +91,9 @@ def test_local_login_success_writes_audit_row(client_admin_seeded):
     assert r.status_code in (200, 302), r.text
 
     after = get_audit_log_store().count(action="login.local_form")
-    assert after == before + 1, (
-        "successful local-form login must append exactly one login.local_form audit row"
-    )
+    assert (
+        after == before + 1
+    ), "successful local-form login must append exactly one login.local_form audit row"
 
     # Verify the actor on the new row.
     rows = get_audit_log_store().query(action="login.local_form", limit=10)

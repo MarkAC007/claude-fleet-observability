@@ -21,7 +21,9 @@ def test_traces_flag_has_explanatory_comment_nearby() -> None:
     """The flag must be discoverable — DESIGN §15 #7 phrasing or a pointer
     to with-tempo profile within a few lines above the assignment."""
     lines = ENV_EXAMPLE.read_text().splitlines()
-    idx = next(i for i, line in enumerate(lines) if line.strip() == "CFO_TRACES_ENABLED=false")
+    idx = next(
+        i for i, line in enumerate(lines) if line.strip() == "CFO_TRACES_ENABLED=false"
+    )
     # Look at the 6 preceding lines for a comment that mentions either
     # "tempo" or "trace" (case-insensitive).
     context = "\n".join(lines[max(0, idx - 6) : idx]).lower()

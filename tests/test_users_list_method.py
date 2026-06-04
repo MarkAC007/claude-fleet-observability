@@ -10,7 +10,9 @@ from cfo_web.users import InMemoryUserStore, UserStore
 
 
 def test_protocol_declares_list_users():
-    assert hasattr(UserStore, "list_users"), "UserStore Protocol must declare list_users"
+    assert hasattr(
+        UserStore, "list_users"
+    ), "UserStore Protocol must declare list_users"
     sig = inspect.signature(UserStore.list_users)
     # Should take only self
     assert list(sig.parameters) == ["self"]
@@ -18,9 +20,15 @@ def test_protocol_declares_list_users():
 
 def test_inmemory_list_users_returns_ascending_by_id():
     store = InMemoryUserStore()
-    a = store.insert(oidc_subject="sub-c", email="c@x.test", display_name="C", role="member")
-    b = store.insert(oidc_subject="sub-a", email="a@x.test", display_name="A", role="admin")
-    c = store.insert(oidc_subject="sub-b", email="b@x.test", display_name="B", role="viewer")
+    a = store.insert(
+        oidc_subject="sub-c", email="c@x.test", display_name="C", role="member"
+    )
+    b = store.insert(
+        oidc_subject="sub-a", email="a@x.test", display_name="A", role="admin"
+    )
+    c = store.insert(
+        oidc_subject="sub-b", email="b@x.test", display_name="B", role="viewer"
+    )
 
     rows = store.list_users()
     assert [r.id for r in rows] == [a.id, b.id, c.id]
@@ -39,9 +47,9 @@ def test_protocol_declares_find_by_email_normalized():
     on the UserStore protocol, but only Protocol-declared in filters.py and
     never required by UserStore itself. PgUserStore lacked the method, so
     every email-shaped /api/sessions?user=alice@example.com 500'd in prod."""
-    assert hasattr(UserStore, "find_by_email_normalized"), (
-        "UserStore Protocol must declare find_by_email_normalized — see GH #30"
-    )
+    assert hasattr(
+        UserStore, "find_by_email_normalized"
+    ), "UserStore Protocol must declare find_by_email_normalized — see GH #30"
     sig = inspect.signature(UserStore.find_by_email_normalized)
     assert list(sig.parameters) == ["self", "email_normalized"]
 

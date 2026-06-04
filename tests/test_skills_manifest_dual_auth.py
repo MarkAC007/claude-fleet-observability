@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 def _reset_stores(monkeypatch):
     monkeypatch.setenv("CFO_AGENT_TOKEN", "org-shared-token")
     from cfo_web import agent_tokens, skills_store, users
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     skills_store.set_skills_store(skills_store.InMemorySkillsRegistryStore())
     skills_store.set_optins_store(skills_store.InMemorySkillOptinsStore())
@@ -37,6 +38,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -46,6 +48,7 @@ def _admin_headers(uid: int = 999):
 
 def _seed_user(account_uuid: str | None = None, enduser_id: str | None = None) -> int:
     from cfo_web.users import get_user_store
+
     store = get_user_store()
     label = account_uuid or enduser_id or "user"
     row = store.insert(
@@ -141,7 +144,9 @@ def test_revoked_per_user_bearer_rejected(client):
 def test_per_user_bearer_updates_last_seen(client):
     uid = _seed_user(account_uuid="acc-7")
     token = _issue_bearer(client, uid=uid)
-    rows_before = client.get("/api/agent/tokens", headers=_admin_headers()).json()["tokens"]
+    rows_before = client.get("/api/agent/tokens", headers=_admin_headers()).json()[
+        "tokens"
+    ]
     assert rows_before[0]["last_seen_at"] is None
     resp = client.get(
         "/api/skills/manifest",
@@ -151,18 +156,24 @@ def test_per_user_bearer_updates_last_seen(client):
         },
     )
     assert resp.status_code == 200
-    rows_after = client.get("/api/agent/tokens", headers=_admin_headers()).json()["tokens"]
+    rows_after = client.get("/api/agent/tokens", headers=_admin_headers()).json()[
+        "tokens"
+    ]
     assert rows_after[0]["last_seen_at"] is not None
 
 
 def test_shared_bearer_does_not_update_any_token_last_seen(client):
     uid = _seed_user(account_uuid="acc-7")
     _issue_bearer(client, uid=uid)  # establish a row to check
-    rows_before = client.get("/api/agent/tokens", headers=_admin_headers()).json()["tokens"]
+    rows_before = client.get("/api/agent/tokens", headers=_admin_headers()).json()[
+        "tokens"
+    ]
     assert rows_before[0]["last_seen_at"] is None
     client.get(
         "/api/skills/manifest?account_uuid=acc-7",
         headers={"Authorization": "Bearer org-shared-token"},
     )
-    rows_after = client.get("/api/agent/tokens", headers=_admin_headers()).json()["tokens"]
+    rows_after = client.get("/api/agent/tokens", headers=_admin_headers()).json()[
+        "tokens"
+    ]
     assert rows_after[0]["last_seen_at"] is None
