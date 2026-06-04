@@ -75,7 +75,7 @@ def skills(
     if spec.deny_all:
         return {
             "items": [],
-            "total_skills": 0,
+            "total_skills_overall": 0,
             "attribution_note": "denied",
         }
 
@@ -129,9 +129,27 @@ def skills(
         for r in rows
     ]
 
+    # total_skills_overall is computed independently of the LIMIT 50
+    # applied to `items` so a fleet with >50 distinct skills doesn't
+    # mislead the operator into reading "N distinct" as the whole truth
+    # (codex finding 2026-06-04).
+    total_sql, total_params = ch_build(
+        spec, _BASE_SKILL, event_names=["skill_activated"]
+    )
+    total_sql = (
+        "SELECT uniqExact(LogAttributes['skill.name']) AS n "
+        "FROM cfo.claude_events"
+        + total_sql[len(_BASE_SKILL):]
+        + " AND LogAttributes['skill.name'] != ''"
+    )
+    total_rows = ch.execute(total_sql, total_params)
+    total_skills_overall = int(total_rows[0]["n"]) if total_rows else 0
+
     return {
         "items": items,
-        "total_skills": len({i["skill"] for i in items}),
+        "shown": len(items),
+        "total_skills_overall": total_skills_overall,
+        "truncated": total_skills_overall > len({i["skill"] for i in items}),
         "attribution_note": (
             "If multiple skills activate inside one prompt, each is credited "
             "the full per-prompt cost + tokens. Counts are exact; cost/tokens "

@@ -14,11 +14,24 @@ def _store():
     return s
 
 
+def _ch_with(items_rows: list[dict], overall_n: int) -> InMemoryChClient:
+    """Route the two CH queries the panel issues:
+      1. the big CTE SELECT … FROM skill_acts → items rows
+      2. SELECT uniqExact(LogAttributes['skill.name']) AS n → [{n: …}]
+    """
+    return InMemoryChClient(
+        responses=[
+            (lambda sql, _p: "WITH skill_acts" in sql, items_rows),
+            (lambda sql, _p: "uniqExact" in sql, [{"n": overall_n}]),
+        ]
+    )
+
+
 def test_returns_skills_sorted_by_invocations_desc():
     """The final SQL is a single big CTE; the InMemoryChClient just
     canned-responds to it, so this test verifies the panel's reshape
     of the row set, not the CH query itself."""
-    seed = [
+    items_rows = [
         {
             "skill": "Thinking",
             "trigger": "user-slash",
@@ -44,14 +57,16 @@ def test_returns_skills_sorted_by_invocations_desc():
             "tokens": 9000,
         },
     ]
-    ch = InMemoryChClient(seed=seed)
+    ch = _ch_with(items_rows, overall_n=3)
     out = skills(
         ctx=AuthCtx(role="admin"),
         params={},
         ch=ch,
         store=_store(),
     )
-    assert out["total_skills"] == 3
+    assert out["shown"] == 3
+    assert out["total_skills_overall"] == 3
+    assert out["truncated"] is False
     assert [i["skill"] for i in out["items"]] == [
         "Thinking",
         "GRCBriefing",
@@ -63,6 +78,31 @@ def test_returns_skills_sorted_by_invocations_desc():
     assert top["cost_usd"] == 1.25
     assert top["tokens"] == 12000
     assert "may over-attribute" in out["attribution_note"]
+
+
+def test_truncated_flag_fires_when_overall_exceeds_shown():
+    """If there are 80 distinct skills fleet-wide but the items list only
+    has 12 distinct skill names, truncated=True."""
+    items_rows = [
+        {
+            "skill": f"skill_{i}",
+            "trigger": "user-slash",
+            "invocations": 1,
+            "sessions": 1,
+            "cost_usd": 0,
+            "tokens": 0,
+        }
+        for i in range(12)
+    ]
+    ch = _ch_with(items_rows, overall_n=80)
+    out = skills(
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        store=_store(),
+    )
+    assert out["total_skills_overall"] == 80
+    assert out["truncated"] is True
 
 
 def test_sql_uses_a_cte_with_skill_acts_and_prompt_totals():
@@ -95,7 +135,7 @@ def test_deny_all_returns_empty():
     )
     assert out == {
         "items": [],
-        "total_skills": 0,
+        "total_skills_overall": 0,
         "attribution_note": "denied",
     }
 
