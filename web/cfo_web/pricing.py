@@ -47,13 +47,23 @@ class Rates:
 # but does NOT match a hypothetical `claude-opus-40`.
 _PRICING: dict[str, Rates] = {
     # Current-generation Opus (post-2026 pricing drop).
-    "claude-opus-4-7":  Rates(input=5.0,  output=25.0, cache_read=0.50, cache_creation=6.25),
-    "claude-opus-4-8":  Rates(input=5.0,  output=25.0, cache_read=0.50, cache_creation=6.25),
+    "claude-opus-4-7": Rates(
+        input=5.0, output=25.0, cache_read=0.50, cache_creation=6.25
+    ),
+    "claude-opus-4-8": Rates(
+        input=5.0, output=25.0, cache_read=0.50, cache_creation=6.25
+    ),
     # Earlier Opus 4.x (4.0, 4.1, 4.5) on the original premium rate.
-    "claude-opus-4":    Rates(input=15.0, output=75.0, cache_read=1.50, cache_creation=18.75),
+    "claude-opus-4": Rates(
+        input=15.0, output=75.0, cache_read=1.50, cache_creation=18.75
+    ),
     # Sonnet + Haiku 4.x.
-    "claude-sonnet-4":  Rates(input=3.0,  output=15.0, cache_read=0.30, cache_creation=3.75),
-    "claude-haiku-4":   Rates(input=1.0,  output=5.0,  cache_read=0.10, cache_creation=1.25),
+    "claude-sonnet-4": Rates(
+        input=3.0, output=15.0, cache_read=0.30, cache_creation=3.75
+    ),
+    "claude-haiku-4": Rates(
+        input=1.0, output=5.0, cache_read=0.10, cache_creation=1.25
+    ),
 }
 
 

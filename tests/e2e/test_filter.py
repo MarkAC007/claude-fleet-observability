@@ -30,9 +30,7 @@ def test_no_filter_returns_summary(admin_session, live_url: str) -> None:
 
 
 def test_team_filter_returns_summary(admin_session, live_url: str) -> None:
-    resp = admin_session.request.get(
-        f"{live_url}/api/summary?team=engineering"
-    )
+    resp = admin_session.request.get(f"{live_url}/api/summary?team=engineering")
     assert resp.status == 200, resp.text()
     body = resp.json()
     assert _summary_keys().issubset(body.keys()), body

@@ -14,8 +14,9 @@ from __future__ import annotations
 from pathlib import Path
 
 
-
-SRC = Path(__file__).resolve().parent.parent / "web" / "cfo_web" / "ui" / "src" / "routes"
+SRC = (
+    Path(__file__).resolve().parent.parent / "web" / "cfo_web" / "ui" / "src" / "routes"
+)
 
 
 def _read(name: str) -> str:
@@ -47,7 +48,7 @@ def test_admin_agents_release_route_present_and_calls_endpoints():
         "admin.agents.release.tsx must read+write /api/agent/release"
     )
     # PUT — admin-only mutation.
-    assert "PUT" in text or "method: \"PUT\"" in text or "method: 'PUT'" in text, (
+    assert "PUT" in text or 'method: "PUT"' in text or "method: 'PUT'" in text, (
         "admin.agents.release.tsx must PUT to /api/agent/release on save"
     )
 

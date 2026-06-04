@@ -29,11 +29,13 @@ def client(monkeypatch):
     import cfo_web.audit_log as al_mod
     import cfo_web.users as users_mod
     import cfo_web.bootstrap_code_store as bcs_mod
+
     al_mod.set_audit_log_store(al_mod.InMemoryAuditLogStore())
     users_mod.set_user_store(users_mod.InMemoryUserStore())
     bcs_mod.set_bootstrap_code_store(bcs_mod.InMemoryBootstrapCodeStore())
 
     import cfo_web.app as app_mod
+
     importlib.reload(app_mod)
     return TestClient(app_mod.app), al_mod, bcs_mod
 

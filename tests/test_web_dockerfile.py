@@ -16,7 +16,9 @@ def test_from_is_pinned_python_slim():
     # tripping this anti; the pinning discipline (must include @sha256) is the
     # load-bearing part.
     text = _text()
-    m = re.search(r"^\s*FROM\s+python:\d+(?:\.\d+)?-slim[@:][\w.\-:]+", text, re.MULTILINE)
+    m = re.search(
+        r"^\s*FROM\s+python:\d+(?:\.\d+)?-slim[@:][\w.\-:]+", text, re.MULTILINE
+    )
     assert m, "web/Dockerfile must FROM python:<N>-slim pinned by digest or tag"
     assert "@sha256:" in m.group(0), (
         "web/Dockerfile must pin python:<N>-slim by digest (@sha256:...) — tag-only is unpinned"
@@ -27,7 +29,9 @@ def test_uses_glob_copy_not_enumerated():
     text = _text()
     # M5: build context shifted to repo root, so COPY paths now have a
     # `web/` prefix. The glob discipline is unchanged.
-    assert re.search(r"^\s*COPY\s+\S*cfo_web/\*\.py\s+/app/cfo_web/", text, re.MULTILINE), (
+    assert re.search(
+        r"^\s*COPY\s+\S*cfo_web/\*\.py\s+/app/cfo_web/", text, re.MULTILINE
+    ), (
         "web/Dockerfile must `COPY <ctx>cfo_web/*.py /app/cfo_web/` (glob, not enumerated). "
         "Enumeration breaks when a new module lands — followup learning."
     )
@@ -78,11 +82,11 @@ def test_dockerfile_uses_npm_ci_not_install():
     text = _text()
     # Find any `npm install` lines that aren't a build command.
     bad_lines = [
-        ln
-        for ln in text.splitlines()
-        if "npm install" in ln and "ci" not in ln
+        ln for ln in text.splitlines() if "npm install" in ln and "ci" not in ln
     ]
-    assert not bad_lines, f"Dockerfile must use `npm ci`, not `npm install`: {bad_lines}"
+    assert not bad_lines, (
+        f"Dockerfile must use `npm ci`, not `npm install`: {bad_lines}"
+    )
 
 
 def test_spa_dist_copied_from_ui_build_stage():

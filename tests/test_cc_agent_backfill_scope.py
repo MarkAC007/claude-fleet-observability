@@ -39,7 +39,8 @@ def test_backfill_does_not_import_token_path():
 
 def test_backfill_does_not_mention_per_user_token_string():
     text = BACKFILL.read_text()
-    for forbidden in ("cc_agent.config.token_path", "from cc_agent.config import token_path"):
-        assert forbidden not in text, (
-            f"backfill.py must not reference {forbidden!r}"
-        )
+    for forbidden in (
+        "cc_agent.config.token_path",
+        "from cc_agent.config import token_path",
+    ):
+        assert forbidden not in text, f"backfill.py must not reference {forbidden!r}"

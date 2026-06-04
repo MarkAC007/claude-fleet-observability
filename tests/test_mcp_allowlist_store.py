@@ -15,7 +15,9 @@ from cfo_web.mcp_allowlist_store import (
 
 def test_create_and_list():
     store = InMemoryMcpAllowlistStore()
-    e = store.create(server_name="github", allowed=True, notes="approved by SRE", added_by_user_id=1)
+    e = store.create(
+        server_name="github", allowed=True, notes="approved by SRE", added_by_user_id=1
+    )
     assert isinstance(e, McpAllowlistEntry)
     assert e.id > 0
     assert e.server_name == "github"
@@ -32,7 +34,9 @@ def test_unique_server_name_raises():
 
 def test_set_allowed_toggles_in_place():
     store = InMemoryMcpAllowlistStore()
-    e = store.create(server_name="weird-mcp", allowed=True, notes="", added_by_user_id=1)
+    e = store.create(
+        server_name="weird-mcp", allowed=True, notes="", added_by_user_id=1
+    )
     updated = store.set_allowed(e.id, allowed=False, actor_user_id=2)
     assert updated.id == e.id
     assert updated.allowed is False

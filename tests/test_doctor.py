@@ -19,7 +19,6 @@ import sys
 from pathlib import Path
 
 
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCTOR = REPO_ROOT / "doctor.py"
 
@@ -76,9 +75,7 @@ def test_doctor_imports_are_stdlib_only() -> None:
             if node.module:
                 imported.add(node.module.split(".")[0])
     # Strip the dotted-suffix variants down to their root for the comparison
-    forbidden = {
-        name for name in imported if name not in STDLIB_ALLOWLIST
-    }
+    forbidden = {name for name in imported if name not in STDLIB_ALLOWLIST}
     assert not forbidden, (
         f"doctor.py imports non-allowlist modules: {sorted(forbidden)}. "
         "If a new stdlib module is genuinely needed, expand "

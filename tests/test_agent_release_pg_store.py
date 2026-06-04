@@ -52,6 +52,7 @@ def factory_for(cur, conn=None):
     @contextmanager
     def factory():
         yield c
+
     return factory
 
 
@@ -67,10 +68,12 @@ def test_get_seeds_row_on_first_read():
     NULL, now()) so the API never returns 404."""
     from cfo_web.agent_release_store import PgAgentReleaseStore
 
-    cur = FakeCursor(fetchone_results=[
-        None,  # initial select: empty
-        ("stable", None, None, None, NOW),  # post-seed select
-    ])
+    cur = FakeCursor(
+        fetchone_results=[
+            None,  # initial select: empty
+            ("stable", None, None, None, NOW),  # post-seed select
+        ]
+    )
     conn = FakeConn(cur)
     store = PgAgentReleaseStore(factory_for(cur, conn))
     cfg = store.get()
@@ -98,15 +101,22 @@ def test_get_returns_existing_row_no_seed():
 def test_update_uses_on_conflict_update_and_commits():
     from cfo_web.agent_release_store import PgAgentReleaseStore
 
-    cur = FakeCursor(fetchone_results=[
-        ("beta", "1.3.0", "1.0.0", None, NOW),  # post-update select
-    ])
+    cur = FakeCursor(
+        fetchone_results=[
+            ("beta", "1.3.0", "1.0.0", None, NOW),  # post-update select
+        ]
+    )
     conn = FakeConn(cur)
     store = PgAgentReleaseStore(factory_for(cur, conn))
     cfg = store.update(actor_user_id=2, current_version="1.3.0", channel="beta")
     assert cfg.current_version == "1.3.0" and cfg.channel == "beta"
     update_sql = next(
-        (s for s, _ in cur.executed if "INSERT INTO agent_release_config" in s or "UPDATE agent_release_config" in s),
+        (
+            s
+            for s, _ in cur.executed
+            if "INSERT INTO agent_release_config" in s
+            or "UPDATE agent_release_config" in s
+        ),
         None,
     )
     assert update_sql is not None

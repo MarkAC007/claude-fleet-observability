@@ -46,22 +46,36 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         prog="reconcile-skills",
         description="Reconcile ~/.claude/skills against the cfo manifest.",
     )
-    p.add_argument("--api-url", required=True,
-                   help="Dashboard root URL, e.g. https://cfo.acme.com")
+    p.add_argument(
+        "--api-url", required=True, help="Dashboard root URL, e.g. https://cfo.acme.com"
+    )
     g = p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--token", help="Bearer token literal (visible in ps aux — prefer --token-file)")
+    g.add_argument(
+        "--token", help="Bearer token literal (visible in ps aux — prefer --token-file)"
+    )
     g.add_argument("--token-file", help="Path to a file containing the bearer token")
     g2 = p.add_mutually_exclusive_group(required=True)
     g2.add_argument("--account-uuid", help="OAuth user's account_uuid")
     g2.add_argument("--enduser-id", help="Non-OAuth enduser_id (e.g. email)")
-    p.add_argument("--skills-dir", default=str(Path.home() / ".claude" / "skills"),
-                   help="Local skills directory (default: ~/.claude/skills)")
-    p.add_argument("--dry-run", action="store_true",
-                   help="Print planned changes without writing anything")
-    p.add_argument("--state-file", default=None,
-                   help="Override the per-skills-dir state file path")
-    p.add_argument("--timeout", type=float, default=30.0,
-                   help="Per-request timeout in seconds (default 30)")
+    p.add_argument(
+        "--skills-dir",
+        default=str(Path.home() / ".claude" / "skills"),
+        help="Local skills directory (default: ~/.claude/skills)",
+    )
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print planned changes without writing anything",
+    )
+    p.add_argument(
+        "--state-file", default=None, help="Override the per-skills-dir state file path"
+    )
+    p.add_argument(
+        "--timeout",
+        type=float,
+        default=30.0,
+        help="Per-request timeout in seconds (default 30)",
+    )
     return p.parse_args(argv)
 
 
@@ -101,10 +115,12 @@ def _read_state(state_path: Path) -> dict:
 
 def _write_state(state_path: Path, owned: list[str]) -> None:
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(
-        {"owned": sorted(set(owned)), "last_run": int(time.time())},
-        indent=2,
-    ))
+    state_path.write_text(
+        json.dumps(
+            {"owned": sorted(set(owned)), "last_run": int(time.time())},
+            indent=2,
+        )
+    )
 
 
 def _process_skill(
@@ -180,9 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         skills_dir = Path(ns.skills_dir).expanduser()
         skills_dir.mkdir(parents=True, exist_ok=True)
         state_path = (
-            Path(ns.state_file)
-            if ns.state_file
-            else skills_dir / STATE_FILE_NAME
+            Path(ns.state_file) if ns.state_file else skills_dir / STATE_FILE_NAME
         )
         state = _read_state(state_path)
 
@@ -195,7 +209,12 @@ def main(argv: list[str] | None = None) -> int:
         for skill in manifest.get("skills", []):
             names_in_manifest.add(skill["name"])
             _, changes = _process_skill(
-                skill, skills_dir, ns.api_url, token, ns.timeout, ns.dry_run,
+                skill,
+                skills_dir,
+                ns.api_url,
+                token,
+                ns.timeout,
+                ns.dry_run,
             )
             for c in changes:
                 print(c)
@@ -204,7 +223,10 @@ def main(argv: list[str] | None = None) -> int:
         prev_owned = list(state.get("owned", []))
         new_owned = sorted(names_in_manifest)
         kept, removed = _remove_orphans(
-            names_in_manifest, prev_owned, skills_dir, ns.dry_run,
+            names_in_manifest,
+            prev_owned,
+            skills_dir,
+            ns.dry_run,
         )
         for name in removed:
             print(f"remove {name}")

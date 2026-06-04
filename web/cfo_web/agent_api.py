@@ -200,7 +200,9 @@ def revoke_token(request: Request, token_id: int) -> dict:
     if target is None:
         raise HTTPException(status_code=404, detail="token not found")
     if role != "admin" and target.user_id != uid:
-        raise HTTPException(status_code=403, detail="cannot revoke another user's token")
+        raise HTTPException(
+            status_code=403, detail="cannot revoke another user's token"
+        )
 
     already_revoked = target.revoked_at is not None
     store.revoke(token_id, actor_user_id=uid)
@@ -283,7 +285,7 @@ def _check_agent_bearer(request: Request) -> None:
     auth = request.headers.get("authorization", "")
     if not auth.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="bearer token required")
-    presented = auth[len("Bearer "):]
+    presented = auth[len("Bearer ") :]
 
     shared = os.environ.get("CFO_AGENT_TOKEN")
     if shared and presented == shared:

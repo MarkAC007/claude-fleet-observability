@@ -52,9 +52,19 @@ def _wait_healthz(timeout_s: int = 60) -> None:
 def _exec_psql(sql: str) -> str:
     out = subprocess.run(
         [
-            "docker", "compose", "exec", "-T", "postgres",
-            "psql", "-U", "cfo", "-d", "cfo",
-            "-At", "-c", sql,
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "postgres",
+            "psql",
+            "-U",
+            "cfo",
+            "-d",
+            "cfo",
+            "-At",
+            "-c",
+            sql,
         ],
         capture_output=True,
         text=True,
@@ -144,7 +154,10 @@ def test_admin_redaction_create_preview_apply():
 
     preview = c.get("/api/admin/redaction/preview")
     assert preview.status_code == 200
-    assert "attributes/redact_m4_drop_" in preview.text or "redact_m4_drop_" in preview.text
+    assert (
+        "attributes/redact_m4_drop_" in preview.text
+        or "redact_m4_drop_" in preview.text
+    )
 
     apply = c.post("/api/admin/redaction/apply")
     assert apply.status_code == 200
@@ -155,8 +168,13 @@ def test_admin_redaction_create_preview_apply():
     # The overlay file landed on disk inside the otel-collector container.
     in_container = subprocess.run(
         [
-            "docker", "compose", "exec", "-T", "otel-collector",
-            "cat", "/etc/otelcol/redaction-overlay.yaml",
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "otel-collector",
+            "cat",
+            "/etc/otelcol/redaction-overlay.yaml",
         ],
         cwd=REPO,
         capture_output=True,
@@ -164,14 +182,14 @@ def test_admin_redaction_create_preview_apply():
         check=False,
     )
     assert in_container.returncode == 0, in_container.stderr
-    assert "redact_m4_drop_" in in_container.stdout or "attributes" in in_container.stdout
+    assert (
+        "redact_m4_drop_" in in_container.stdout or "attributes" in in_container.stdout
+    )
 
 
 def test_audit_log_rows_present():
     # Allow any-order accumulation across the test sequence.
-    rows = _exec_psql(
-        "SELECT action FROM audit_log ORDER BY at"
-    )
+    rows = _exec_psql("SELECT action FROM audit_log ORDER BY at")
     actions = set(rows.splitlines())
     assert "telemetry_settings.update" in actions
     assert "redaction_rules.create" in actions

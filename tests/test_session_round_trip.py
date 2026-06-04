@@ -1,8 +1,8 @@
 """Session cookie round-trip:
 
-  - cookie issued by /auth/callback (step 7) is HttpOnly + SameSite=Lax,
-  - /auth/forward reads it, looks up the user, returns 200 + X-Auth-* headers,
-  - tampered / expired / missing cookie → 401.
+- cookie issued by /auth/callback (step 7) is HttpOnly + SameSite=Lax,
+- /auth/forward reads it, looks up the user, returns 200 + X-Auth-* headers,
+- tampered / expired / missing cookie → 401.
 """
 
 from __future__ import annotations
@@ -145,6 +145,7 @@ def test_callback_sets_httponly_samesite_lax_cookie(client_and_store, monkeypatc
 
     def _b64url_uint(n):
         import base64
+
         raw = n.to_bytes((n.bit_length() + 7) // 8, "big")
         return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
@@ -194,14 +195,14 @@ def test_callback_sets_httponly_samesite_lax_cookie(client_and_store, monkeypatc
             )
         )
         r.post("/token").mock(
-            return_value=httpx.Response(200, json={"id_token": id_token, "token_type": "Bearer"})
+            return_value=httpx.Response(
+                200, json={"id_token": id_token, "token_type": "Bearer"}
+            )
         )
         r.get("/jwks.json").mock(return_value=httpx.Response(200, json={"keys": [jwk]}))
 
         state_signer = URLSafeTimedSerializer("test-session-secret", salt="oidc-state")
-        state_blob = state_signer.dumps(
-            json.dumps({"state": "xyz", "verifier": "v"})
-        )
+        state_blob = state_signer.dumps(json.dumps({"state": "xyz", "verifier": "v"}))
         tc.cookies.set("cfo_oidc_state", state_blob)
         resp = tc.get(
             "/auth/callback",
@@ -216,4 +217,6 @@ def test_callback_sets_httponly_samesite_lax_cookie(client_and_store, monkeypatc
             p for p in lowered.split(",") if p.strip().startswith("cfo_session=")
         )
         assert "httponly" in session_part, f"cookie missing HttpOnly: {session_part}"
-        assert "samesite=lax" in session_part, f"cookie missing SameSite=Lax: {session_part}"
+        assert "samesite=lax" in session_part, (
+            f"cookie missing SameSite=Lax: {session_part}"
+        )

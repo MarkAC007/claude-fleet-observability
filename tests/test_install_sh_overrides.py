@@ -80,9 +80,7 @@ def test_overrides_with_grafana(tmp_path) -> None:
     depends = grafana.get("depends_on") or []
     if isinstance(depends, dict):
         depends = list(depends)
-    assert "prometheus" in depends, (
-        f"grafana must depend on prometheus; got {depends}"
-    )
+    assert "prometheus" in depends, f"grafana must depend on prometheus; got {depends}"
 
 
 def test_overrides_with_tempo(tmp_path) -> None:

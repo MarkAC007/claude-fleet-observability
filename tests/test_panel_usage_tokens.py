@@ -59,7 +59,9 @@ def test_member_promql_label_selector_scopes_to_self():
 
 
 def test_deny_all_returns_zero_total():
-    prom = InMemoryPromClient(responses=[("token_usage", [{"metric": {}, "values": [["0", "999"]]}])])
+    prom = InMemoryPromClient(
+        responses=[("token_usage", [{"metric": {}, "values": [["0", "999"]]}])]
+    )
     out = usage_tokens(
         ctx=AuthCtx(role="member"),  # no account / enduser
         params={},

@@ -17,12 +17,32 @@ def _store():
 
 def test_admin_pairs_start_complete():
     rows = [
-        {"event_name": "claude_code.hook_execution_start", "session_id": "s1", "ts": "2026-05-15T10:00:00Z"},
-        {"event_name": "claude_code.hook_execution_complete", "session_id": "s1", "ts": "2026-05-15T10:00:00.500Z"},
-        {"event_name": "claude_code.hook_execution_start", "session_id": "s1", "ts": "2026-05-15T10:01:00Z"},
-        {"event_name": "claude_code.hook_execution_complete", "session_id": "s1", "ts": "2026-05-15T10:01:00.200Z"},
+        {
+            "event_name": "claude_code.hook_execution_start",
+            "session_id": "s1",
+            "ts": "2026-05-15T10:00:00Z",
+        },
+        {
+            "event_name": "claude_code.hook_execution_complete",
+            "session_id": "s1",
+            "ts": "2026-05-15T10:00:00.500Z",
+        },
+        {
+            "event_name": "claude_code.hook_execution_start",
+            "session_id": "s1",
+            "ts": "2026-05-15T10:01:00Z",
+        },
+        {
+            "event_name": "claude_code.hook_execution_complete",
+            "session_id": "s1",
+            "ts": "2026-05-15T10:01:00.200Z",
+        },
         # Unpaired start — should still increment fires but not pairs.
-        {"event_name": "claude_code.hook_execution_start", "session_id": "s2", "ts": "2026-05-15T10:02:00Z"},
+        {
+            "event_name": "claude_code.hook_execution_start",
+            "session_id": "s2",
+            "ts": "2026-05-15T10:02:00Z",
+        },
     ]
     ch = InMemoryChClient(seed=rows)
     out = hooks_activity(

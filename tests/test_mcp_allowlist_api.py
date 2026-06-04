@@ -11,7 +11,10 @@ from fastapi.testclient import TestClient
 @pytest.fixture(autouse=True)
 def _reset_stores(monkeypatch):
     from cfo_web import mcp_allowlist_store, audit_log
-    mcp_allowlist_store.set_mcp_allowlist_store(mcp_allowlist_store.InMemoryMcpAllowlistStore())
+
+    mcp_allowlist_store.set_mcp_allowlist_store(
+        mcp_allowlist_store.InMemoryMcpAllowlistStore()
+    )
     audit_log.set_audit_log_store(audit_log.InMemoryAuditLogStore())
     yield
 
@@ -25,6 +28,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -79,6 +83,7 @@ def test_get_list_any_authenticated(client):
 
 def test_patch_toggles_allowed_with_audit(client):
     from cfo_web.audit_log import get_audit_log_store
+
     body = {"server_name": "weird", "allowed": True, "notes": ""}
     e = client.post("/api/mcp/allowlist", json=body, headers=_admin()).json()
     r = client.patch(
@@ -93,19 +98,24 @@ def test_patch_toggles_allowed_with_audit(client):
 
 
 def test_patch_404_when_missing(client):
-    r = client.patch("/api/mcp/allowlist/9999", json={"allowed": True}, headers=_admin())
+    r = client.patch(
+        "/api/mcp/allowlist/9999", json={"allowed": True}, headers=_admin()
+    )
     assert r.status_code == 404
 
 
 def test_patch_403_for_member(client):
     body = {"server_name": "x", "allowed": True, "notes": ""}
     e = client.post("/api/mcp/allowlist", json=body, headers=_admin()).json()
-    r = client.patch(f"/api/mcp/allowlist/{e['id']}", json={"allowed": False}, headers=_member())
+    r = client.patch(
+        f"/api/mcp/allowlist/{e['id']}", json={"allowed": False}, headers=_member()
+    )
     assert r.status_code == 403
 
 
 def test_delete_removes_with_audit(client):
     from cfo_web.audit_log import get_audit_log_store
+
     body = {"server_name": "x", "allowed": True, "notes": ""}
     e = client.post("/api/mcp/allowlist", json=body, headers=_admin()).json()
     r = client.delete(f"/api/mcp/allowlist/{e['id']}", headers=_admin())
@@ -129,6 +139,7 @@ def test_delete_403_for_member(client):
 
 def test_post_audit_log_records_actor_and_after(client):
     from cfo_web.audit_log import get_audit_log_store
+
     body = {"server_name": "y", "allowed": True, "notes": "ok"}
     client.post("/api/mcp/allowlist", json=body, headers=_admin())
     rows = get_audit_log_store().list_all()

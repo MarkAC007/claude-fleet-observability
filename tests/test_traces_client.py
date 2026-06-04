@@ -78,9 +78,7 @@ def test_query_empty_traces_returns_empty_list() -> None:
 @respx.mock
 def test_query_missing_traces_key_returns_empty_list() -> None:
     """Tempo returns no `traces` key when zero matches; client tolerates it."""
-    respx.get(f"{TEMPO_URL}/api/search").mock(
-        return_value=httpx.Response(200, json={})
-    )
+    respx.get(f"{TEMPO_URL}/api/search").mock(return_value=httpx.Response(200, json={}))
     assert query_slow_interactions(TEMPO_URL) == []
 
 

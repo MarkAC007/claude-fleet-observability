@@ -111,8 +111,12 @@ class PgMcpAllowlistStore:
     @staticmethod
     def _row(t: tuple) -> McpAllowlistEntry:
         return McpAllowlistEntry(
-            id=t[0], server_name=t[1], allowed=t[2], added_at=t[3],
-            added_by_user_id=t[4], notes=t[5] or "",
+            id=t[0],
+            server_name=t[1],
+            allowed=t[2],
+            added_at=t[3],
+            added_by_user_id=t[4],
+            notes=t[5] or "",
         )
 
     def create(
@@ -135,8 +139,12 @@ class PgMcpAllowlistStore:
                 hit = cur.fetchone()
             conn.commit()
         return McpAllowlistEntry(
-            id=hit[0], server_name=server_name, allowed=allowed,
-            added_at=hit[1], added_by_user_id=added_by_user_id, notes=notes,
+            id=hit[0],
+            server_name=server_name,
+            allowed=allowed,
+            added_at=hit[1],
+            added_by_user_id=added_by_user_id,
+            notes=notes,
         )
 
     def get(self, entry_id: int) -> McpAllowlistEntry | None:

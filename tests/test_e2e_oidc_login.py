@@ -108,9 +108,9 @@ def test_otlp_ingest_path_bypasses_dashboard_oidc():
     # The response is from the collector, NOT from Caddy's dashboard OIDC
     # gate. Caddy's gate sets a redirect to /auth/login; the collector
     # returns a plain 401.
-    assert "Location" not in r.headers or "/auth/login" not in r.headers.get("Location", ""), (
-        "OTLP 401 must come from the collector, not the dashboard OIDC redirect"
-    )
+    assert "Location" not in r.headers or "/auth/login" not in r.headers.get(
+        "Location", ""
+    ), "OTLP 401 must come from the collector, not the dashboard OIDC redirect"
 
 
 def test_otlp_ingest_with_bearer_token_is_accepted():
@@ -118,6 +118,7 @@ def test_otlp_ingest_with_bearer_token_is_accepted():
     Authorization: Bearer header must reach the collector and be
     accepted (200, or 400/415 if the body is empty — but never 401)."""
     import os as _os
+
     token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     r = httpx.post(
         f"{BASE}/v1/logs",

@@ -25,7 +25,9 @@ def _overlay() -> dict:
 def test_overlay_declares_traces_pipeline() -> None:
     cfg = _overlay()
     pipelines = cfg["service"]["pipelines"]
-    assert "traces" in pipelines, f"traces pipeline missing; got pipelines={list(pipelines)}"
+    assert "traces" in pipelines, (
+        f"traces pipeline missing; got pipelines={list(pipelines)}"
+    )
 
 
 def test_overlay_exporter_targets_tempo_otlphttp() -> None:

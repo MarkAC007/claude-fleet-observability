@@ -31,7 +31,7 @@ def test_anti_base_compose_has_no_tempo_service() -> None:
 # (2) Traces pipeline is NOT in base otel-collector/config.yaml.
 def test_anti_base_collector_has_no_traces_pipeline() -> None:
     cfg = yaml.safe_load((REPO_ROOT / "otel-collector" / "config.yaml").read_text())
-    pipelines = ((cfg.get("service") or {}).get("pipelines") or {})
+    pipelines = (cfg.get("service") or {}).get("pipelines") or {}
     assert "traces" not in pipelines, (
         f"base otel-collector/config.yaml must NOT declare a traces pipeline — "
         f"traces are layered via traces-overlay.yaml only. Got pipelines={list(pipelines)}."
@@ -73,7 +73,7 @@ def test_anti_traces_api_404_when_unset() -> None:
 def test_anti_dashboard_whats_slow_404_when_unset() -> None:
     src = (REPO_ROOT / "web" / "cfo_web" / "app.py").read_text()
     # The /dashboard/whats-slow route exists AND guards via _traces_enabled.
-    assert '/dashboard/whats-slow' in src
+    assert "/dashboard/whats-slow" in src
     # Adjacent CFO_TRACES_ENABLED guard
     assert "CFO_TRACES_ENABLED" in src, (
         "dashboard_whats_slow handler must guard on CFO_TRACES_ENABLED"
@@ -104,11 +104,13 @@ def test_anti_tempo_yaml_is_non_empty_and_mounted() -> None:
 
 # (7) session.id is NOT in traces-overlay's delete actions.
 def test_anti_traces_overlay_preserves_session_id() -> None:
-    cfg = yaml.safe_load((REPO_ROOT / "otel-collector" / "traces-overlay.yaml").read_text())
+    cfg = yaml.safe_load(
+        (REPO_ROOT / "otel-collector" / "traces-overlay.yaml").read_text()
+    )
     for name, body in (cfg.get("processors") or {}).items():
         if not name.startswith("attributes"):
             continue
-        for action in (body.get("actions") or []):
+        for action in body.get("actions") or []:
             if action.get("action") == "delete":
                 assert action.get("key") != "session.id", (
                     f"traces-overlay processor {name!r} must NOT delete session.id — "
@@ -155,9 +157,9 @@ def test_anti_install_sh_validate_does_not_require_traces_flag() -> None:
 def test_anti_minimal_profile_path_unchanged_in_install_sh() -> None:
     install = (REPO_ROOT / "install.sh").read_text()
     # The `minimal)` case in cmd_overrides must rm the tempo overlay.
-    m = re.search(r'minimal\)(.*?);;', install, re.DOTALL)
+    m = re.search(r"minimal\)(.*?);;", install, re.DOTALL)
     assert m, "install.sh `minimal)` arm missing"
-    assert 'rm -f' in m.group(1) and 'compose.with-tempo.yaml' in m.group(1), (
+    assert "rm -f" in m.group(1) and "compose.with-tempo.yaml" in m.group(1), (
         "minimal profile must explicitly rm any stale compose.with-tempo.yaml"
     )
 

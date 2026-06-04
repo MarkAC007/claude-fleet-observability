@@ -53,8 +53,13 @@ def test_new_subject_new_email_inserts():
     store = InMemoryUserStore()
     row = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "Alice@Example.com", "account_uuid": "acc_1",
-         "name": "Alice", "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "Alice@Example.com",
+            "account_uuid": "acc_1",
+            "name": "Alice",
+            "groups": ["members"],
+        },
         _cfg(),
     )
     assert row.oidc_subject == "sub-A"
@@ -69,14 +74,22 @@ def test_repeat_same_subject_is_idempotent():
     cfg = _cfg()
     a = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "alice@example.com", "account_uuid": "acc_1",
-         "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "groups": ["members"],
+        },
         cfg,
     )
     b = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "alice@example.com", "account_uuid": "acc_1",
-         "groups": ["admins"]},
+        {
+            "sub": "sub-A",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "groups": ["admins"],
+        },
         cfg,
     )
     assert a.id == b.id
@@ -94,8 +107,12 @@ def test_rebind_when_account_uuid_and_email_match_and_existing_has_sub():
 
     first = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "alice@example.com", "account_uuid": "acc_1",
-         "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "groups": ["members"],
+        },
         cfg,
     )
 
@@ -103,8 +120,13 @@ def test_rebind_when_account_uuid_and_email_match_and_existing_has_sub():
     # row has a non-None oidc_subject. All guards green.
     rebound = upsert_from_claims(
         store,
-        {"sub": "sub-A-prime", "email": "Alice@Example.com",
-         "account_uuid": "acc_1", "email_verified": True, "groups": ["admins"]},
+        {
+            "sub": "sub-A-prime",
+            "email": "Alice@Example.com",
+            "account_uuid": "acc_1",
+            "email_verified": True,
+            "groups": ["admins"],
+        },
         cfg,
     )
 
@@ -133,15 +155,23 @@ def test_rebind_via_enduser_id_path():
     cfg = _cfg()
     first = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "bob@example.com",
-         "enduser.id": "bob@example.com", "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "bob@example.com",
+            "enduser.id": "bob@example.com",
+            "groups": ["members"],
+        },
         cfg,
     )
     rebound = upsert_from_claims(
         store,
-        {"sub": "sub-B", "email": "bob@example.com",
-         "enduser.id": "bob@example.com", "email_verified": True,
-         "groups": ["members"]},
+        {
+            "sub": "sub-B",
+            "email": "bob@example.com",
+            "enduser.id": "bob@example.com",
+            "email_verified": True,
+            "groups": ["members"],
+        },
         cfg,
     )
     assert rebound.id == first.id
@@ -160,16 +190,19 @@ def test_no_rebind_when_account_uuid_missing_from_claims():
     cfg = _cfg()
     first = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "alice@example.com", "account_uuid": "acc_1",
-         "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "groups": ["members"],
+        },
         cfg,
     )
     # Same email, NO account_uuid + NO enduser_id — this is a different
     # claim shape. Must INSERT a separate row.
     second = upsert_from_claims(
         store,
-        {"sub": "sub-different", "email": "alice@example.com",
-         "groups": ["members"]},
+        {"sub": "sub-different", "email": "alice@example.com", "groups": ["members"]},
         cfg,
     )
     assert second.id != first.id
@@ -183,15 +216,23 @@ def test_no_rebind_when_account_uuid_differs():
     cfg = _cfg()
     a = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "shared@example.com",
-         "account_uuid": "acc_1", "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "shared@example.com",
+            "account_uuid": "acc_1",
+            "groups": ["members"],
+        },
         cfg,
     )
     b = upsert_from_claims(
         store,
-        {"sub": "sub-B", "email": "shared@example.com",
-         "account_uuid": "acc_2", "email_verified": True,
-         "groups": ["members"]},
+        {
+            "sub": "sub-B",
+            "email": "shared@example.com",
+            "account_uuid": "acc_2",
+            "email_verified": True,
+            "groups": ["members"],
+        },
         cfg,
     )
     assert a.id != b.id
@@ -218,9 +259,13 @@ def test_no_rebind_of_bootstrap_admin_row():
 
     intruder = upsert_from_claims(
         store,
-        {"sub": "sub-intruder", "email": "admin@local",
-         "account_uuid": "acc_admin", "email_verified": True,
-         "groups": ["admins"]},
+        {
+            "sub": "sub-intruder",
+            "email": "admin@local",
+            "account_uuid": "acc_admin",
+            "email_verified": True,
+            "groups": ["admins"],
+        },
         cfg,
     )
 
@@ -242,17 +287,25 @@ def test_no_rebind_when_email_does_not_match():
     cfg = _cfg()
     first = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "alice@example.com",
-         "account_uuid": "acc_1", "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "groups": ["members"],
+        },
         cfg,
     )
     # Same account_uuid but DIFFERENT email — data inconsistency, not
     # rotation. Fall through to INSERT to surface it.
     second = upsert_from_claims(
         store,
-        {"sub": "sub-B", "email": "someoneelse@example.com",
-         "account_uuid": "acc_1", "email_verified": True,
-         "groups": ["members"]},
+        {
+            "sub": "sub-B",
+            "email": "someoneelse@example.com",
+            "account_uuid": "acc_1",
+            "email_verified": True,
+            "groups": ["members"],
+        },
         cfg,
     )
     assert second.id != first.id
@@ -266,15 +319,23 @@ def test_no_rebind_when_email_verified_is_false():
     cfg = _cfg()
     first = upsert_from_claims(
         store,
-        {"sub": "sub-A", "email": "alice@example.com",
-         "account_uuid": "acc_1", "groups": ["members"]},
+        {
+            "sub": "sub-A",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "groups": ["members"],
+        },
         cfg,
     )
     second = upsert_from_claims(
         store,
-        {"sub": "sub-A-prime", "email": "alice@example.com",
-         "account_uuid": "acc_1", "email_verified": False,
-         "groups": ["members"]},
+        {
+            "sub": "sub-A-prime",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "email_verified": False,
+            "groups": ["members"],
+        },
         cfg,
     )
     assert second.id != first.id

@@ -96,9 +96,7 @@ def admin_session(live_url: str):
             #    chromium DNS layer never tries to resolve mock-oidc. The
             #    response Set-Cookie lands in the context's cookie jar
             #    automatically; the Location is the /authorize URL we need.
-            resp = ctx.request.get(
-                f"{live_url}/auth/login/oidc", max_redirects=0
-            )
+            resp = ctx.request.get(f"{live_url}/auth/login/oidc", max_redirects=0)
             assert resp.status in (302, 307), resp.text()
             location = resp.headers.get("location", "")
             assert location.startswith("http://mock-oidc:8080/authorize"), location

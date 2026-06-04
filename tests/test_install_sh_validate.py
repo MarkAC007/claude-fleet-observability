@@ -57,9 +57,7 @@ class _DiscoveryHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/.well-known/openid-configuration":
-            body = (
-                b'{"issuer":"http://127.0.0.1","authorization_endpoint":"x"}'
-            )
+            body = b'{"issuer":"http://127.0.0.1","authorization_endpoint":"x"}'
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -126,9 +124,7 @@ def test_validate_accepts_a_complete_env(tmp_path, discovery_server) -> None:
 
 
 @pytest.mark.parametrize("missing_key", REQUIRED_KEYS)
-def test_validate_rejects_missing_key(
-    tmp_path, discovery_server, missing_key
-) -> None:
+def test_validate_rejects_missing_key(tmp_path, discovery_server, missing_key) -> None:
     env_path = tmp_path / ".env"
     _write_env(env_path, discovery_server, omit=missing_key)
     result = _run_validate(env_path)

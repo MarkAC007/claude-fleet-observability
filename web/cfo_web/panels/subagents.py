@@ -52,9 +52,7 @@ def subagents(
     if spec.deny_all:
         return {"items": [], "total_runs": 0, "total_tokens": 0}
 
-    base_sql, sql_params = ch_build(
-        spec, _BASE, event_names=["subagent_completed"]
-    )
+    base_sql, sql_params = ch_build(spec, _BASE, event_names=["subagent_completed"])
     final = (
         f"WITH runs AS ({base_sql}) "
         "SELECT "

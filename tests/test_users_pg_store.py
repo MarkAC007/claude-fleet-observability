@@ -56,6 +56,7 @@ def make_factory(cursor: FakeCursor):
     @contextmanager
     def factory():
         yield FakeConn(cursor)
+
     return factory
 
 
@@ -95,12 +96,14 @@ def test_insert_returns_row_with_returned_id_and_commits():
 def test_find_by_subject_returns_row_or_none():
     from cfo_web.users import PgUserStore
 
-    cur = FakeCursor(fetchone_results=[
-        # SELECT projection columns: id, oidc_subject, account_uuid,
-        # enduser_id, email, email_normalized, display_name, role, team.
-        (7, "sub-A", "acc_1", None, "a@x", "a@x", "Alice", "admin", None),
-        None,
-    ])
+    cur = FakeCursor(
+        fetchone_results=[
+            # SELECT projection columns: id, oidc_subject, account_uuid,
+            # enduser_id, email, email_normalized, display_name, role, team.
+            (7, "sub-A", "acc_1", None, "a@x", "a@x", "Alice", "admin", None),
+            None,
+        ]
+    )
     store = PgUserStore(make_factory(cur))
 
     hit = store.find_by_subject("sub-A")
@@ -216,7 +219,8 @@ def test_no_fstring_user_input_in_sql():
     src = pathlib.Path("web/cfo_web/users.py").read_text()
     tree = ast.parse(src)
     pg_class = next(
-        n for n in ast.walk(tree)
+        n
+        for n in ast.walk(tree)
         if isinstance(n, ast.ClassDef) and n.name == "PgUserStore"
     )
     for node in ast.walk(pg_class):

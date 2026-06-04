@@ -23,7 +23,6 @@ Antis (verified here):
 - Recommended skills appear only when the user has opted in.
 """
 
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -31,6 +30,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture(autouse=True)
 def _reset(monkeypatch):
     from cfo_web import skills_store, users
+
     skills_store.set_skills_store(skills_store.InMemorySkillsRegistryStore())
     skills_store.set_optins_store(skills_store.InMemorySkillOptinsStore())
     users.set_user_store(users.InMemoryUserStore())
@@ -47,6 +47,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     monkeypatch.setenv("CFO_AGENT_TOKEN", "test-agent-token")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -54,6 +55,7 @@ def client(monkeypatch):
 # the user has opted in to + a mandatory skill they should always get.
 def _populate_users(uid_account_uuid="acc_01H2X3Y4Z"):
     from cfo_web.users import get_user_store
+
     store = get_user_store()
     # M2's user store create / get_by_account_uuid lives here.
     store.insert(
@@ -69,24 +71,40 @@ def _populate_users(uid_account_uuid="acc_01H2X3Y4Z"):
 
 def _seed_skills(opt_in_user_id=1):
     from cfo_web.skills_store import get_optins_store, get_skills_store
+
     s = get_skills_store()
     s.upsert_bundled(
-        name="security-review", version="1.0.0", requirement="mandatory",
-        description="", manifest_json={"files": [
-            {"path": "SKILL.md", "sha256": "aaa", "size_bytes": 10},
-        ]},
+        name="security-review",
+        version="1.0.0",
+        requirement="mandatory",
+        description="",
+        manifest_json={
+            "files": [
+                {"path": "SKILL.md", "sha256": "aaa", "size_bytes": 10},
+            ]
+        },
     )
     s.upsert_bundled(
-        name="pr-template", version="0.2.0", requirement="recommended",
-        description="", manifest_json={"files": [
-            {"path": "SKILL.md", "sha256": "bbb", "size_bytes": 12},
-        ]},
+        name="pr-template",
+        version="0.2.0",
+        requirement="recommended",
+        description="",
+        manifest_json={
+            "files": [
+                {"path": "SKILL.md", "sha256": "bbb", "size_bytes": 12},
+            ]
+        },
     )
     s.upsert_bundled(
-        name="not-opted-in", version="0.1.0", requirement="recommended",
-        description="", manifest_json={"files": [
-            {"path": "SKILL.md", "sha256": "ccc", "size_bytes": 8},
-        ]},
+        name="not-opted-in",
+        version="0.1.0",
+        requirement="recommended",
+        description="",
+        manifest_json={
+            "files": [
+                {"path": "SKILL.md", "sha256": "ccc", "size_bytes": 8},
+            ]
+        },
     )
     get_optins_store().optin(user_id=opt_in_user_id, skill_name="pr-template")
 
@@ -121,6 +139,7 @@ def test_manifest_shape_mandatory_always_recommended_only_if_opted_in(client):
 
 def test_manifest_supports_enduser_id_query(client):
     from cfo_web.users import get_user_store
+
     get_user_store().insert(
         oidc_subject="api-key-user-1",
         account_uuid=None,
@@ -191,6 +210,7 @@ def test_deprecated_within_grace_included_with_flag(client):
     _populate_users()
     _seed_skills(opt_in_user_id=1)
     from cfo_web.skills_store import get_skills_store
+
     s = get_skills_store()
     pr = s.get_by_name_version("pr-template", "0.2.0")
     assert pr is not None
@@ -209,6 +229,7 @@ def test_deprecated_past_grace_excluded(client, monkeypatch):
     _populate_users()
     _seed_skills(opt_in_user_id=1)
     from cfo_web.skills_store import get_skills_store
+
     s = get_skills_store()
     pr = s.get_by_name_version("pr-template", "0.2.0")
     s.deprecate(pr.id, actor_user_id=99)

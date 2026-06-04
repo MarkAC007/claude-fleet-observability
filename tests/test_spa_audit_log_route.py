@@ -16,7 +16,12 @@ from pathlib import Path
 
 SPA_ROUTE = (
     Path(__file__).resolve().parent.parent
-    / "web" / "cfo_web" / "ui" / "src" / "routes" / "admin.audit-log.tsx"
+    / "web"
+    / "cfo_web"
+    / "ui"
+    / "src"
+    / "routes"
+    / "admin.audit-log.tsx"
 )
 
 
@@ -31,8 +36,8 @@ def test_admin_audit_log_route_registers_path():
 
 def test_admin_audit_log_route_imports_tanstack():
     src = SPA_ROUTE.read_text()
-    assert '@tanstack/react-router' in src
-    assert '@tanstack/react-query' in src
+    assert "@tanstack/react-router" in src
+    assert "@tanstack/react-query" in src
     assert "useQuery" in src
 
 

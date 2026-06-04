@@ -52,7 +52,9 @@ def test_env_only_populates_all_fields():
     assert cfg.primary_hex == "#1e40af"
     assert cfg.accent_hex == "#f97316"
     assert cfg.domain == "claude.acme.com"
-    assert cfg.login_tagline == "Engineering observability for our Anthropic deployment."
+    assert (
+        cfg.login_tagline == "Engineering observability for our Anthropic deployment."
+    )
 
 
 def test_row_only_populates_overlapping_fields():

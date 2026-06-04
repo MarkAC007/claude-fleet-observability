@@ -80,7 +80,9 @@ def _to_log_record(line: dict) -> Optional[dict]:
     }
 
 
-def _emit_batch(client: httpx.Client, url: str, token: Optional[str], records: list[dict]) -> None:
+def _emit_batch(
+    client: httpx.Client, url: str, token: Optional[str], records: list[dict]
+) -> None:
     if not records:
         return
     body = {
@@ -88,7 +90,10 @@ def _emit_batch(client: httpx.Client, url: str, token: Optional[str], records: l
             {
                 "resource": {
                     "attributes": [
-                        {"key": "service.name", "value": {"stringValue": "claude-code"}},
+                        {
+                            "key": "service.name",
+                            "value": {"stringValue": "claude-code"},
+                        },
                     ],
                 },
                 "scopeLogs": [

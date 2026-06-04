@@ -37,19 +37,25 @@ def _ch_with(
     return InMemoryChClient(
         responses=[
             (
-                lambda sql, p: "claude_code.api_request" in (p or {}).values()
-                and "input_tokens" in sql,
+                lambda sql, p: (
+                    "claude_code.api_request" in (p or {}).values()
+                    and "input_tokens" in sql
+                ),
                 [{"tokens": tokens, "cost_usd": cost_usd}],
             ),
             (
-                lambda sql, p: "claude_code.user_prompt" in (p or {}).values()
-                and "DISTINCT" in sql,
+                lambda sql, p: (
+                    "claude_code.user_prompt" in (p or {}).values()
+                    and "DISTINCT" in sql
+                ),
                 [{"n": sess_count}],
             ),
             (
-                lambda sql, p: "claude_code.tool_result" in (p or {}).values()
-                and "DISTINCT" not in sql
-                and "input_tokens" not in sql,
+                lambda sql, p: (
+                    "claude_code.tool_result" in (p or {}).values()
+                    and "DISTINCT" not in sql
+                    and "input_tokens" not in sql
+                ),
                 [{"n": tool_count}],
             ),
             (
@@ -111,8 +117,12 @@ def test_unlinked_member_summary_returns_zeros():
         store=_store(),
     )
     assert out == {
-        "sessions": 0, "tokens": 0, "tools": 0, "errors": 0,
-        "cost_usd": 0.0, "scope": "denied",
+        "sessions": 0,
+        "tokens": 0,
+        "tools": 0,
+        "errors": 0,
+        "cost_usd": 0.0,
+        "scope": "denied",
     }
 
 
@@ -120,7 +130,11 @@ def test_summary_scope_predicate_first_for_member():
     """Every CH SQL emitted for a non-admin scopes on account_uuid as its
     first WHERE clause."""
     ch = _ch_with(
-        sess_count=0, tool_count=0, error_count=0, tokens=0, cost_usd=0.0,
+        sess_count=0,
+        tool_count=0,
+        error_count=0,
+        tokens=0,
+        cost_usd=0.0,
     )
     summary(
         ctx=AuthCtx(role="member", account_uuid="acc_A"),

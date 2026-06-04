@@ -39,6 +39,7 @@ def client(monkeypatch):
     _set_env(monkeypatch)
     import cfo_web.app as app_mod
     import cfo_web.brand_store as bs_mod
+
     bs_mod.set_brand_store(bs_mod.InMemoryBrandStore())
     importlib.reload(app_mod)
     return TestClient(app_mod.app)
@@ -109,6 +110,7 @@ def test_login_page_escapes_html_in_brand_values(monkeypatch):
 
     import cfo_web.app as app_mod
     import cfo_web.brand_store as bs_mod
+
     bs_mod.set_brand_store(bs_mod.InMemoryBrandStore())
     importlib.reload(app_mod)
 

@@ -98,10 +98,7 @@ def sessions(
         for r in rows:
             acc = r.get("account_uuid") or ""
             eu = r.get("enduser_id") or ""
-            row_team = (
-                teams_by_account_uuid.get(acc)
-                or teams_by_enduser_id.get(eu)
-            )
+            row_team = teams_by_account_uuid.get(acc) or teams_by_enduser_id.get(eu)
             if row_team == team_filter:
                 filtered.append(r)
         rows = filtered

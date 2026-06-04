@@ -58,7 +58,12 @@ def test_no_smtplib_or_email_stdlib_import():
         if path.name == "__init__.py":
             continue
         src = path.read_text()
-        for forbidden in ("import smtplib", "import email", "from email", "from smtplib"):
+        for forbidden in (
+            "import smtplib",
+            "import email",
+            "from email",
+            "from smtplib",
+        ):
             assert forbidden not in src, (
                 f"{path.relative_to(WEB)} must not import {forbidden!r}"
             )

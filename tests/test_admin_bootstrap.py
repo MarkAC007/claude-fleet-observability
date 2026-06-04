@@ -29,11 +29,13 @@ def client(monkeypatch):
     import cfo_web.audit_log as al_mod
     import cfo_web.users as users_mod
     import cfo_web.bootstrap_code_store as bcs_mod
+
     al_mod.set_audit_log_store(al_mod.InMemoryAuditLogStore())
     users_mod.set_user_store(users_mod.InMemoryUserStore())
     bcs_mod.set_bootstrap_code_store(bcs_mod.InMemoryBootstrapCodeStore())
 
     import cfo_web.app as app_mod
+
     importlib.reload(app_mod)
     return TestClient(app_mod.app), al_mod, users_mod, bcs_mod
 
@@ -86,9 +88,7 @@ def test_bootstrap_rejects_wrong_code(client, monkeypatch) -> None:
     assert "code" in r.json()["detail"].lower()
 
 
-def test_bootstrap_refuses_second_call_after_consumed(
-    client, monkeypatch
-) -> None:
+def test_bootstrap_refuses_second_call_after_consumed(client, monkeypatch) -> None:
     c, _al, _users, bcs = client
     monkeypatch.setenv("CFO_FIRST_RUN", "1")
     code = bcs.get_bootstrap_code_store().mint()

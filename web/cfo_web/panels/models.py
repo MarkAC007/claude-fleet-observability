@@ -115,9 +115,7 @@ def models(
     # Fleet-wide totals from a fresh query so a > 50-model fleet doesn't
     # under-report cost / tokens (codex finding 2026-06-04). Operationally
     # important here: the headline cost figure is the budget number.
-    totals_base, totals_params = ch_build(
-        spec, _BASE, event_names=["api_request"]
-    )
+    totals_base, totals_params = ch_build(spec, _BASE, event_names=["api_request"])
     totals_sql = (
         f"WITH reqs AS ({totals_base}) "
         "SELECT "
@@ -139,9 +137,7 @@ def models(
     # asked "what's our average burn rate per million tokens". Rendered in
     # the Models panel header next to the total cost.
     blended_per_mtok = (
-        round(total_cost_usd / total_tokens * 1_000_000, 4)
-        if total_tokens
-        else 0.0
+        round(total_cost_usd / total_tokens * 1_000_000, 4) if total_tokens else 0.0
     )
 
     return {

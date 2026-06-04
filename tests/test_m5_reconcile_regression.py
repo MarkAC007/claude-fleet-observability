@@ -42,7 +42,9 @@ def _wait_healthy(port: int, timeout: float = 5.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=0.5) as r:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/healthz", timeout=0.5
+            ) as r:
                 if r.status == 200:
                     return
         except (urllib.error.URLError, ConnectionError):
@@ -88,16 +90,19 @@ def live_server(monkeypatch, tmp_path):
 
     # Reset in-memory stores so prior tests don't bleed in.
     from cfo_web import agent_tokens, skills_store, users
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     skills_store.set_skills_store(skills_store.InMemorySkillsRegistryStore())
     skills_store.set_optins_store(skills_store.InMemorySkillOptinsStore())
     users.set_user_store(users.InMemoryUserStore())
 
     from cfo_web.app import app
+
     # Re-seed the bundle explicitly — the FastAPI lifespan resolves SKILL_BUNDLE_ROOT
     # at module import time and prior tests may have frozen it on a no-such-dir path.
     from cfo_web.skill_bundle import load_bundle
     from cfo_web.skills import seed_bundle
+
     seed_bundle(skills_store.get_skills_store(), load_bundle(bundle))
 
     port = _free_port()
@@ -128,11 +133,16 @@ def test_m5_reconcile_script_works_against_dual_path_endpoint(live_server, tmp_p
     skills_dir = tmp_path / "user-skills"
     r = subprocess.run(
         [
-            sys.executable, str(SCRIPT_PATH),
-            "--api-url", base_url,
-            "--token", "org-shared-token",
-            "--account-uuid", "acc-mark",
-            "--skills-dir", str(skills_dir),
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--api-url",
+            base_url,
+            "--token",
+            "org-shared-token",
+            "--account-uuid",
+            "acc-mark",
+            "--skills-dir",
+            str(skills_dir),
         ],
         capture_output=True,
         text=True,

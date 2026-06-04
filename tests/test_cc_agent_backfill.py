@@ -30,8 +30,13 @@ def otlp_server():
         def do_POST(self):
             length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(length)
-            captured.append({"path": self.path, "headers": dict(self.headers),
-                             "body": json.loads(body)})
+            captured.append(
+                {
+                    "path": self.path,
+                    "headers": dict(self.headers),
+                    "body": json.loads(body),
+                }
+            )
             self.send_response(202)
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -63,15 +68,23 @@ def test_backfill_ships_identified_records_only(tmp_path, monkeypatch, otlp_serv
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
 
     # Two records: one with account_uuid, one with nothing.
     proj = _claude_root(tmp_path) / "proj1"
-    _write_jsonl(proj / "session.jsonl", [
-        {"event_name": "user_prompt", "account_uuid": "acc-1", "ts": "2026-06-01T00:00:00Z",
-         "prompt": "redacted"},
-        {"event_name": "user_prompt", "ts": "2026-06-01T00:01:00Z"},  # no identity
-    ])
+    _write_jsonl(
+        proj / "session.jsonl",
+        [
+            {
+                "event_name": "user_prompt",
+                "account_uuid": "acc-1",
+                "ts": "2026-06-01T00:00:00Z",
+                "prompt": "redacted",
+            },
+            {"event_name": "user_prompt", "ts": "2026-06-01T00:01:00Z"},  # no identity
+        ],
+    )
 
     from cc_agent.backfill import run
 
@@ -96,12 +109,16 @@ def test_backfill_state_file_resumes_from_offset(tmp_path, monkeypatch, otlp_ser
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
 
     log = _claude_root(tmp_path) / "p" / "session.jsonl"
-    _write_jsonl(log, [
-        {"event_name": "user_prompt", "account_uuid": "acc-1", "ts": "T1"},
-    ])
+    _write_jsonl(
+        log,
+        [
+            {"event_name": "user_prompt", "account_uuid": "acc-1", "ts": "T1"},
+        ],
+    )
 
     from cc_agent.backfill import run
 
@@ -116,7 +133,12 @@ def test_backfill_state_file_resumes_from_offset(tmp_path, monkeypatch, otlp_ser
 
     # Append a new line; only the new line should ship.
     with log.open("a") as f:
-        f.write(json.dumps({"event_name": "user_prompt", "account_uuid": "acc-1", "ts": "T2"}) + "\n")
+        f.write(
+            json.dumps(
+                {"event_name": "user_prompt", "account_uuid": "acc-1", "ts": "T2"}
+            )
+            + "\n"
+        )
     rc = run(otlp_url=base, otlp_token="x")
     assert rc == 0
     new_count = sum(
@@ -128,26 +150,37 @@ def test_backfill_state_file_resumes_from_offset(tmp_path, monkeypatch, otlp_ser
     assert new_count == 1
 
 
-def test_backfill_sends_otlp_token_not_per_user_bearer(tmp_path, monkeypatch, otlp_server):
+def test_backfill_sends_otlp_token_not_per_user_bearer(
+    tmp_path, monkeypatch, otlp_server
+):
     """Anti: per-user bearer must never appear on the OTLP path."""
 
     srv, captured = otlp_server
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
 
     # Plant a per-user token on disk — backfill MUST NOT read it.
     token_dir = tmp_path / ".config" / "cc-agent"
     token_dir.mkdir(parents=True)
-    (token_dir / "token").write_text(json.dumps({
-        "token": "PER-USER-BEARER-SECRET",
-        "machine_id": "mach", "api_url": "http://x",
-        "issued_at": "T", "machine_name": None,
-    }))
+    (token_dir / "token").write_text(
+        json.dumps(
+            {
+                "token": "PER-USER-BEARER-SECRET",
+                "machine_id": "mach",
+                "api_url": "http://x",
+                "issued_at": "T",
+                "machine_name": None,
+            }
+        )
+    )
 
     log = _claude_root(tmp_path) / "p" / "session.jsonl"
-    _write_jsonl(log, [{"event_name": "user_prompt", "account_uuid": "acc-1", "ts": "T1"}])
+    _write_jsonl(
+        log, [{"event_name": "user_prompt", "account_uuid": "acc-1", "ts": "T1"}]
+    )
 
     from cc_agent.backfill import run
 

@@ -16,8 +16,8 @@ def _store():
 
 def _ch_with(items_rows: list[dict], overall_n: int) -> InMemoryChClient:
     """Route the two CH queries the panel issues:
-      1. the big CTE SELECT … FROM skill_acts → items rows
-      2. SELECT uniqExact(LogAttributes['skill.name']) AS n → [{n: …}]
+    1. the big CTE SELECT … FROM skill_acts → items rows
+    2. SELECT uniqExact(LogAttributes['skill.name']) AS n → [{n: …}]
     """
     return InMemoryChClient(
         responses=[

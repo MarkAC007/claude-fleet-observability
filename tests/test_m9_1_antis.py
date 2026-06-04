@@ -211,14 +211,19 @@ def test_caddyfile_unchanged_in_m9_1():
     """
     branch = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     ).stdout.strip()
     if "m9-1" not in branch:
         return
     out = subprocess.run(
-        ["git", "diff", "fix/oidc-browser-reachable-issuer...HEAD", "--",
-         "Caddyfile"],
-        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+        ["git", "diff", "fix/oidc-browser-reachable-issuer...HEAD", "--", "Caddyfile"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if out.returncode != 0:
         # Branch point not reachable (e.g. CI shallow clone); skip rather
@@ -273,8 +278,11 @@ def test_lifespan_gated_on_cfo_db_dsn():
     src = _read("web/cfo_web/app.py")
     tree = ast.parse(src)
     lifespan_fn = next(
-        (n for n in ast.walk(tree)
-         if isinstance(n, ast.AsyncFunctionDef) and n.name == "lifespan"),
+        (
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.AsyncFunctionDef) and n.name == "lifespan"
+        ),
         None,
     )
     assert lifespan_fn is not None, "lifespan() not found"
@@ -297,9 +305,7 @@ def test_lifespan_gated_on_cfo_db_dsn():
             if not (name.endswith("_store") or name.endswith("_store_store")):
                 continue
             # Check ancestry — is this call inside cfo_dsn_block?
-            in_block = any(
-                n is sub for sub in ast.walk(cfo_dsn_block)
-            )
+            in_block = any(n is sub for sub in ast.walk(cfo_dsn_block))
             if not in_block:
                 set_calls_outside_block += 1
     assert set_calls_outside_block == 0, (
@@ -384,8 +390,7 @@ def test_pg_writes_commit_in_same_context():
                 return ""
         if isinstance(arg, ast.JoinedStr):
             return "".join(
-                v.value if isinstance(v, ast.Constant) else ""
-                for v in arg.values
+                v.value if isinstance(v, ast.Constant) else "" for v in arg.values
             )
         return ""
 
@@ -397,7 +402,8 @@ def test_pg_writes_commit_in_same_context():
             if fn.name.startswith("_"):
                 continue
             connect_blocks = [
-                n for n in ast.walk(fn)
+                n
+                for n in ast.walk(fn)
                 if isinstance(n, ast.With) and _is_connect_with(n)
             ]
             for outer in connect_blocks:
@@ -424,9 +430,11 @@ def test_pg_writes_commit_in_same_context():
 
 def test_design_md_unchanged_in_m9_1():
     out = subprocess.run(
-        ["git", "diff", "fix/oidc-browser-reachable-issuer...HEAD", "--",
-         "DESIGN.md"],
-        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+        ["git", "diff", "fix/oidc-browser-reachable-issuer...HEAD", "--", "DESIGN.md"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if out.returncode != 0:
         return

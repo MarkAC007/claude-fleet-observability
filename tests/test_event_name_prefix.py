@@ -18,19 +18,28 @@ from pathlib import Path
 
 import pytest
 
-WEB_PANELS = (
-    Path(__file__).resolve().parent.parent / "web" / "cfo_web" / "panels"
-)
+WEB_PANELS = Path(__file__).resolve().parent.parent / "web" / "cfo_web" / "panels"
 
 PANEL_FILES = sorted(WEB_PANELS.glob("*.py"))
 
 # The Anthropic short names that ch_query.build() prepends "claude_code." to.
 SHORT_NAMES = {
-    "user_prompt", "tool_result", "tool_decision", "api_request", "api_error",
-    "api_request_body", "api_response_body",
-    "hook_execution_start", "hook_execution_complete", "hook_plugin_metrics",
-    "mcp_server_connection", "permission_mode_changed",
-    "auth", "plugin_installed", "plugin_loaded", "compaction",
+    "user_prompt",
+    "tool_result",
+    "tool_decision",
+    "api_request",
+    "api_error",
+    "api_request_body",
+    "api_response_body",
+    "hook_execution_start",
+    "hook_execution_complete",
+    "hook_plugin_metrics",
+    "mcp_server_connection",
+    "permission_mode_changed",
+    "auth",
+    "plugin_installed",
+    "plugin_loaded",
+    "compaction",
 }
 
 

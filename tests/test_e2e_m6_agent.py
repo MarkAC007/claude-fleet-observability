@@ -40,7 +40,9 @@ def _wait_for_healthz(port: int = 7780, timeout: float = 30.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(f"http://localhost:{port}/healthz", timeout=2) as r:
+            with urllib.request.urlopen(
+                f"http://localhost:{port}/healthz", timeout=2
+            ) as r:
                 if r.status == 200:
                     return
         except (urllib.error.URLError, ConnectionError):
@@ -87,9 +89,13 @@ def test_cc_agent_claim_and_revoke_end_to_end():
         code = json.loads(r.read())["code"]
 
     # 2. Claim the OTC (no auth needed).
-    body = json.dumps({
-        "code": code, "machine_id": "e2e-mach", "machine_name": "e2e",
-    }).encode()
+    body = json.dumps(
+        {
+            "code": code,
+            "machine_id": "e2e-mach",
+            "machine_name": "e2e",
+        }
+    ).encode()
     req = urllib.request.Request(
         f"{base}/api/agent/claim",
         data=body,

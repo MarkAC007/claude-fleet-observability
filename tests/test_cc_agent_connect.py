@@ -24,7 +24,10 @@ def fake_claim_server(monkeypatch):
     import http.server
     import threading
 
-    canned_response: dict[str, object] = {"code": 200, "body": {"token": "t-abc", "machine_id": "m1"}}
+    canned_response: dict[str, object] = {
+        "code": 200,
+        "body": {"token": "t-abc", "machine_id": "m1"},
+    }
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a, **kw):
@@ -70,6 +73,7 @@ def test_connect_writes_token_with_mode_0600(monkeypatch, tmp_path, fake_claim_s
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.delenv("APPDATA", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
 
     from cc_agent.connect import run as run_connect
@@ -97,6 +101,7 @@ def test_connect_410_returns_exit_2(monkeypatch, tmp_path, fake_claim_server):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
 
     from cc_agent.connect import run as run_connect
@@ -115,6 +120,7 @@ def test_connect_network_error_returns_exit_3(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     import platform
+
     monkeypatch.setattr(platform, "system", lambda: "Linux")
 
     from cc_agent.connect import run as run_connect
@@ -142,10 +148,14 @@ def test_machine_id_resolution_per_os(monkeypatch, tmp_path):
 
     # macOS: stubbed ioreg.
     monkeypatch.setattr(
-        machine_mod, "_macos_machine_id",
+        machine_mod,
+        "_macos_machine_id",
         lambda: "AABBCCDD-1122-3344-5566-AABBCCDDEEFF",
     )
-    assert machine_mod.resolve_machine_id(system="Darwin") == "AABBCCDD-1122-3344-5566-AABBCCDDEEFF"
+    assert (
+        machine_mod.resolve_machine_id(system="Darwin")
+        == "AABBCCDD-1122-3344-5566-AABBCCDDEEFF"
+    )
 
     # Windows: stubbed registry read.
     monkeypatch.setattr(machine_mod, "_windows_machine_guid", lambda: "win-guid")

@@ -71,13 +71,21 @@ def test_list_uses_typed_method_not_rows_attr():
     from cfo_web.users import UserRow
 
     canned = [
-        UserRow(id=1, oidc_subject="admin", email="a@x", display_name="Admin", role="admin"),
-        UserRow(id=2, oidc_subject="bob", email="b@x", display_name="Bob", role="member"),
+        UserRow(
+            id=1, oidc_subject="admin", email="a@x", display_name="Admin", role="admin"
+        ),
+        UserRow(
+            id=2, oidc_subject="bob", email="b@x", display_name="Bob", role="member"
+        ),
     ]
     fake = MagicMock()
     fake.list_users.return_value = canned
     # Anti-rows: any test access to ._rows raises explicitly.
-    type(fake)._rows = property(lambda self: (_ for _ in ()).throw(AttributeError("handler must not touch _rows")))
+    type(fake)._rows = property(
+        lambda self: (_ for _ in ()).throw(
+            AttributeError("handler must not touch _rows")
+        )
+    )
 
     users_mod.set_user_store(fake)
     try:

@@ -64,7 +64,9 @@ def test_tempo_mounts_tempo_yaml_readonly(tmp_path: Path) -> None:
     assert mount is not None, (
         f"tempo must mount tempo/tempo.yaml -> /etc/tempo.yaml; got volumes={volumes!r}"
     )
-    assert mount.endswith(":ro"), f"tempo config must be mounted read-only; got {mount!r}"
+    assert mount.endswith(":ro"), (
+        f"tempo config must be mounted read-only; got {mount!r}"
+    )
     assert "./tempo/tempo.yaml" in mount, (
         f"tempo config source must be the repo-tracked file; got {mount!r}"
     )
@@ -129,8 +131,12 @@ def test_tempo_image_pinned_to_semver(tmp_path: Path) -> None:
 
     cfg = _emit(tmp_path)
     image = cfg["services"]["tempo"]["image"]
-    assert image.startswith("grafana/tempo:"), f"image must be grafana/tempo:N.N.N; got {image!r}"
-    assert not image.endswith(":latest"), f"image pinned at :latest forbidden; got {image!r}"
+    assert image.startswith("grafana/tempo:"), (
+        f"image must be grafana/tempo:N.N.N; got {image!r}"
+    )
+    assert not image.endswith(":latest"), (
+        f"image pinned at :latest forbidden; got {image!r}"
+    )
     tag = image.split(":", 1)[1]
     assert re.fullmatch(r"[0-9]+(\.[0-9]+)+", tag), (
         f"tempo image tag must be semver (e.g. 2.6.1); got {tag!r}"

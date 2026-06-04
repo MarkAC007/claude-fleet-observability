@@ -79,7 +79,12 @@ from cfo_web.panels.usage_tokens import usage_tokens
 from cfo_web.scope import AuthCtx
 from cfo_web.traces import query_slow_interactions
 from cfo_web.traces_api import router as traces_router
-from cfo_web.users import PgUserStore, get_user_store, set_user_store, upsert_from_claims
+from cfo_web.users import (
+    PgUserStore,
+    get_user_store,
+    set_user_store,
+    upsert_from_claims,
+)
 from cfo_web.wiring import panel_dependencies
 
 
@@ -106,6 +111,7 @@ def _pg_connect_factory():
     @contextmanager
     def factory():
         import psycopg
+
         with psycopg.connect(os.environ["CFO_DB_DSN"]) as conn:
             yield conn
 
@@ -186,7 +192,8 @@ _TRACES_INCLUDED_IN_SCHEMA = (
     os.environ.get("CFO_TRACES_ENABLED", "false").lower() == "true"
 )
 app.include_router(
-    traces_router, include_in_schema=_TRACES_INCLUDED_IN_SCHEMA,
+    traces_router,
+    include_in_schema=_TRACES_INCLUDED_IN_SCHEMA,
 )
 app.include_router(metrics_explorer_router)
 
@@ -223,8 +230,16 @@ def _mount_spa() -> None:
     def _spa_root() -> FileResponse:
         return FileResponse(_DIST / "index.html")
 
-    app.mount("/assets", StaticFiles(directory=_DIST / "assets", check_dir=False), name="spa-assets")
-    app.mount("/static", StaticFiles(directory=_DIST.parent, check_dir=False), name="spa-static")
+    app.mount(
+        "/assets",
+        StaticFiles(directory=_DIST / "assets", check_dir=False),
+        name="spa-assets",
+    )
+    app.mount(
+        "/static",
+        StaticFiles(directory=_DIST.parent, check_dir=False),
+        name="spa-static",
+    )
 
     # Browser-history catch-all. TanStack Router uses `createBrowserHistory`,
     # so direct navigation or refresh on /admin/users etc. hits the server,
@@ -232,7 +247,15 @@ def _mount_spa() -> None:
     # owns client-side routing. Reserved prefixes return 404 so unmatched API
     # paths (incl. path-traversal attempts) don't accidentally fall through
     # to the SPA HTML.
-    _SPA_RESERVED_PREFIXES = ("api/", "auth/", "assets/", "static/", "brand/", "v1/", "healthz")
+    _SPA_RESERVED_PREFIXES = (
+        "api/",
+        "auth/",
+        "assets/",
+        "static/",
+        "brand/",
+        "v1/",
+        "healthz",
+    )
 
     @app.get("/{full_path:path}")
     def _spa_catchall(full_path: str) -> Response:
@@ -281,12 +304,14 @@ def api_me(request: Request) -> JSONResponse:
     row = get_user_store().get(user_id)
     if row is None:
         return JSONResponse({"error": "unknown_user"}, status_code=401)
-    return JSONResponse({
-        "id": row.id,
-        "email": row.email,
-        "display_name": row.display_name,
-        "role": row.role,
-    })
+    return JSONResponse(
+        {
+            "id": row.id,
+            "email": row.email,
+            "display_name": row.display_name,
+            "role": row.role,
+        }
+    )
 
 
 @app.get("/auth/forward")
@@ -338,9 +363,7 @@ def _render_login_page(brand) -> str:
     # form is the only path. `load_config()` raises if env is unset.
     try:
         load_config()
-        sso_link = (
-            '<a class="sso" href="/auth/login/oidc">Sign in with SSO</a>'
-        )
+        sso_link = '<a class="sso" href="/auth/login/oidc">Sign in with SSO</a>'
     except Exception:  # noqa: BLE001 — explicit fallthrough
         sso_link = ""
 
@@ -795,9 +818,9 @@ def _render_whats_slow_page(rows: list[dict]) -> str:
     if rows:
         body_rows = "\n".join(
             f"<tr>"
-            f'<td><code>{escape(r["trace_id"])}</code></td>'
-            f'<td>{escape(r["root_service_name"])}</td>'
-            f'<td>{escape(r["root_span_name"])}</td>'
+            f"<td><code>{escape(r['trace_id'])}</code></td>"
+            f"<td>{escape(r['root_service_name'])}</td>"
+            f"<td>{escape(r['root_span_name'])}</td>"
             f'<td style="text-align:right">{int(r["duration_ms"])}</td>'
             f"</tr>"
             for r in rows

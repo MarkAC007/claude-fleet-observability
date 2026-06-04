@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 def _reset_stores(monkeypatch):
     monkeypatch.setenv("CFO_AGENT_TOKEN", "org-shared-token")
     from cfo_web import agent_tokens, agent_release_store
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     agent_release_store.set_agent_release_store(
         agent_release_store.InMemoryAgentReleaseStore(),
@@ -38,6 +39,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -117,13 +119,26 @@ def test_put_release_admin_only(client):
 
 def test_put_release_writes_audit_row(client):
     from cfo_web.audit_log import get_audit_log_store
-    before = len([r for r in get_audit_log_store().list_all() if r.action == "agent_release_config_update"])
+
+    before = len(
+        [
+            r
+            for r in get_audit_log_store().list_all()
+            if r.action == "agent_release_config_update"
+        ]
+    )
     client.put(
         "/api/agent/release",
         headers=_admin_headers(),
         json={"current_version": "0.2.0"},
     )
-    after = len([r for r in get_audit_log_store().list_all() if r.action == "agent_release_config_update"])
+    after = len(
+        [
+            r
+            for r in get_audit_log_store().list_all()
+            if r.action == "agent_release_config_update"
+        ]
+    )
     assert after == before + 1
 
 

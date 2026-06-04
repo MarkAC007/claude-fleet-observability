@@ -98,7 +98,9 @@ def run(*, api_url: Optional[str], dry_run: bool = False) -> int:
 
     # Hard refuse without cosign.
     if not _cosign_present():
-        print("cc-agent update: cosign not on PATH — refusing to update without verification")
+        print(
+            "cc-agent update: cosign not on PATH — refusing to update without verification"
+        )
         return 5
 
     current = _current_binary_path()
@@ -116,7 +118,9 @@ def run(*, api_url: Optional[str], dry_run: bool = False) -> int:
         return 3
 
     if dry_run:
-        print(f"cc-agent update: dry run — would install {release.get('current_version')}")
+        print(
+            f"cc-agent update: dry run — would install {release.get('current_version')}"
+        )
         return 0
 
     new_path.write_bytes(pyz_resp.content)
@@ -126,10 +130,14 @@ def run(*, api_url: Optional[str], dry_run: bool = False) -> int:
     identity_re = release.get("cosign_identity_regex") or ""
     issuer = release.get("cosign_oidc_issuer") or ""
     verify_cmd = [
-        "cosign", "verify-blob",
-        "--bundle", str(bundle_path),
-        "--certificate-identity-regexp", identity_re,
-        "--certificate-oidc-issuer", issuer,
+        "cosign",
+        "verify-blob",
+        "--bundle",
+        str(bundle_path),
+        "--certificate-identity-regexp",
+        identity_re,
+        "--certificate-oidc-issuer",
+        issuer,
         str(new_path),
     ]
     cp = _run(verify_cmd)
@@ -147,7 +155,9 @@ def run(*, api_url: Optional[str], dry_run: bool = False) -> int:
     # Self-check: exec the new binary with --check-self.
     self_check = _run([sys.executable, str(current), "--check-self"])
     if self_check.returncode != 0:
-        print(f"cc-agent update: --check-self failed: {self_check.stderr} — restoring backup")
+        print(
+            f"cc-agent update: --check-self failed: {self_check.stderr} — restoring backup"
+        )
         bak.replace(current)
         return 7
 

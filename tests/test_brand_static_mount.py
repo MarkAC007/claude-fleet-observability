@@ -28,6 +28,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_BRAND_ASSETS_DIR", tmp)
 
     import cfo_web.app as app_mod
+
     importlib.reload(app_mod)
     return TestClient(app_mod.app)
 

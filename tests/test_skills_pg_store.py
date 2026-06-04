@@ -61,14 +61,31 @@ def factory_for(cur: FakeCursor, conn: FakeConn | None = None):
     @contextmanager
     def factory():
         yield c
+
     return factory
 
 
 NOW = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
 SKILL_ROW = (
-    1, "git-checkpoint", "1.0.0", "draft", "uploaded", "mandatory",
-    7, "checkpoint helper", {"files": []}, None,
-    NOW, None, None, None, None, None, None, None, None,
+    1,
+    "git-checkpoint",
+    "1.0.0",
+    "draft",
+    "uploaded",
+    "mandatory",
+    7,
+    "checkpoint helper",
+    {"files": []},
+    None,
+    NOW,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
 )
 
 
@@ -119,7 +136,12 @@ def test_upsert_bundled_uses_on_conflict_and_preserves_lifecycle():
     # fine; we only care about what the re-seed mutates.
     after_do_update = sql.split("DO UPDATE")[1]
     set_block = after_do_update.split("RETURNING")[0]
-    for forbidden in ("approved_at", "deprecated_at", "approved_by_user_id", "rejected_at"):
+    for forbidden in (
+        "approved_at",
+        "deprecated_at",
+        "approved_by_user_id",
+        "rejected_at",
+    ):
         assert forbidden not in set_block, f"{forbidden} leaked into bundled re-seed"
 
 

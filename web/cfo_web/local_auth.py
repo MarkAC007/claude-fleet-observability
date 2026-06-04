@@ -78,8 +78,11 @@ class PgLocalStore:
         if hit is None:
             return None
         return LocalAccount(
-            id=hit[0], email=hit[1], email_normalized=hit[2],
-            password_hash=hit[3], user_id=hit[4],
+            id=hit[0],
+            email=hit[1],
+            email_normalized=hit[2],
+            password_hash=hit[3],
+            user_id=hit[4],
         )
 
     def insert(self, **fields: Any) -> LocalAccount:
@@ -98,8 +101,11 @@ class PgLocalStore:
                 hit = cur.fetchone()
             conn.commit()
         return LocalAccount(
-            id=hit[0], email=email, email_normalized=email_normalized,
-            password_hash=password_hash, user_id=user_id,
+            id=hit[0],
+            email=email,
+            email_normalized=email_normalized,
+            password_hash=password_hash,
+            user_id=user_id,
         )
 
     def count(self) -> int:

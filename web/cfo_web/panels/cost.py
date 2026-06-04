@@ -57,11 +57,7 @@ def _group_by_user(rows: list[dict], limit: int = 20) -> list[dict]:
     by_user: dict[str, float] = {}
     for series in rows:
         labels = series.get("metric") or {}
-        key = (
-            labels.get("user_account_uuid")
-            or labels.get("enduser_id")
-            or "unknown"
-        )
+        key = labels.get("user_account_uuid") or labels.get("enduser_id") or "unknown"
         values = series.get("values") or []
         if not values:
             continue

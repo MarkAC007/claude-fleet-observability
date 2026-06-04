@@ -83,21 +83,31 @@ def _csv_safe(value: Any) -> str:
 def _render_csv(rows: list[AuditLogRow]) -> Response:
     buf = io.StringIO()
     writer = csv.writer(buf, quoting=csv.QUOTE_ALL)
-    writer.writerow([
-        "id", "actor_user_id", "action", "target_type", "target_id",
-        "before_json", "after_json", "at",
-    ])
+    writer.writerow(
+        [
+            "id",
+            "actor_user_id",
+            "action",
+            "target_type",
+            "target_id",
+            "before_json",
+            "after_json",
+            "at",
+        ]
+    )
     for r in rows:
-        writer.writerow([
-            _csv_safe(r.id),
-            _csv_safe(r.actor_user_id),
-            _csv_safe(r.action),
-            _csv_safe(r.target_type),
-            _csv_safe(r.target_id),
-            _csv_safe(r.before_json),
-            _csv_safe(r.after_json),
-            _csv_safe(r.at.isoformat() if r.at else None),
-        ])
+        writer.writerow(
+            [
+                _csv_safe(r.id),
+                _csv_safe(r.actor_user_id),
+                _csv_safe(r.action),
+                _csv_safe(r.target_type),
+                _csv_safe(r.target_id),
+                _csv_safe(r.before_json),
+                _csv_safe(r.after_json),
+                _csv_safe(r.at.isoformat() if r.at else None),
+            ]
+        )
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -146,7 +156,8 @@ def get_audit_log(request: Request) -> Any:
         until=q.until,
     )
     filters = {
-        k: v for k, v in q.model_dump(exclude={"limit", "offset", "format"}).items()
+        k: v
+        for k, v in q.model_dump(exclude={"limit", "offset", "format"}).items()
         if v is not None
     }
     # Datetimes → ISO strings for JSON echo.

@@ -24,8 +24,7 @@ class PromClient(Protocol):
         start: datetime,
         end: datetime,
         step: int,
-    ) -> list[dict]:
-        ...
+    ) -> list[dict]: ...
 
 
 class InMemoryPromClient:

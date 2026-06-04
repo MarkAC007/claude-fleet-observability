@@ -39,12 +39,20 @@ def _clickhouse_query(sql: str) -> str:
     """Run a one-shot ClickHouse query inside the container."""
     out = subprocess.run(
         [
-            "docker", "compose", "exec", "-T", "clickhouse",
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "clickhouse",
             "clickhouse-client",
-            "--user", "cfo",
-            "--password", "cfo",
-            "--database", "cfo",
-            "--query", sql,
+            "--user",
+            "cfo",
+            "--password",
+            "cfo",
+            "--database",
+            "cfo",
+            "--query",
+            sql,
         ],
         cwd=REPO,
         check=True,
@@ -54,7 +62,9 @@ def _clickhouse_query(sql: str) -> str:
     return out.stdout.strip()
 
 
-def _otlp_logs_payload(user_id: str, event_name: str = "claude_code.user_prompt") -> dict:
+def _otlp_logs_payload(
+    user_id: str, event_name: str = "claude_code.user_prompt"
+) -> dict:
     """Minimal OTLP logs JSON payload, one record."""
     ts_ns = int(time.time() * 1e9)
     return {
@@ -62,7 +72,10 @@ def _otlp_logs_payload(user_id: str, event_name: str = "claude_code.user_prompt"
             {
                 "resource": {
                     "attributes": [
-                        {"key": "service.name", "value": {"stringValue": "claude-code"}},
+                        {
+                            "key": "service.name",
+                            "value": {"stringValue": "claude-code"},
+                        },
                     ]
                 },
                 "scopeLogs": [
@@ -75,9 +88,22 @@ def _otlp_logs_payload(user_id: str, event_name: str = "claude_code.user_prompt"
                                 "severityText": "INFO",
                                 "body": {"stringValue": "hello from rig m1"},
                                 "attributes": [
-                                    {"key": "event.name", "value": {"stringValue": event_name.removeprefix("claude_code.")}},
-                                    {"key": "user.id", "value": {"stringValue": user_id}},
-                                    {"key": "session.id", "value": {"stringValue": "sess-" + user_id}},
+                                    {
+                                        "key": "event.name",
+                                        "value": {
+                                            "stringValue": event_name.removeprefix(
+                                                "claude_code."
+                                            )
+                                        },
+                                    },
+                                    {
+                                        "key": "user.id",
+                                        "value": {"stringValue": user_id},
+                                    },
+                                    {
+                                        "key": "session.id",
+                                        "value": {"stringValue": "sess-" + user_id},
+                                    },
                                 ],
                             }
                         ],
@@ -90,6 +116,7 @@ def _otlp_logs_payload(user_id: str, event_name: str = "claude_code.user_prompt"
 
 def _post_otlp(payload: dict, path: str = "/v1/logs"):
     import os as _os
+
     token = _os.environ.get("CFO_AGENT_TOKEN", "dev-agent-token-change-me")
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(

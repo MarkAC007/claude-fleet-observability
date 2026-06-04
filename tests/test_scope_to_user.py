@@ -56,9 +56,7 @@ def test_viewer_with_account_uuid_same_as_member():
 
 
 def test_unlinked_member_sees_nothing():
-    sql, params = scope_to_user(
-        "SELECT * FROM claude_events", AuthCtx(role="member")
-    )
+    sql, params = scope_to_user("SELECT * FROM claude_events", AuthCtx(role="member"))
     assert sql == "SELECT * FROM claude_events WHERE FALSE"
     assert params == {}
 
@@ -128,4 +126,6 @@ def test_scope_module_never_contains_email_string_literal():
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             if "email" in node.value.lower():
                 bad.append(node.value)
-    assert not bad, f"scope.py must never contain an 'email' string literal; found {bad}"
+    assert not bad, (
+        f"scope.py must never contain an 'email' string literal; found {bad}"
+    )

@@ -42,14 +42,26 @@ def live_url() -> str:
     across the /auth/login/oidc → /authorize → /auth/callback hop."""
     port = os.environ.get("CFO_HOST_HTTP_PORT", "7780")
     out = subprocess.run(
-        ["docker", "compose", "exec", "-T", "web", "sh", "-c",
-         "echo -n ${CFO_OIDC_REDIRECT_URI}"],
-        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "web",
+            "sh",
+            "-c",
+            "echo -n ${CFO_OIDC_REDIRECT_URI}",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     redirect_uri = (out.stdout or "").strip()
     if redirect_uri:
         # http://<host>:<port>/auth/callback → http://<host>:<port>
         from urllib.parse import urlparse
+
         p = urlparse(redirect_uri)
         return f"{p.scheme}://{p.netloc}"
     return f"http://localhost:{port}"
@@ -79,10 +91,25 @@ def _pg_query(sql: str) -> str:
     """Run psql -t -A inside the postgres container; return stdout stripped."""
     out = subprocess.run(
         [
-            "docker", "compose", "exec", "-T",
-            "postgres", "psql", "-U", "cfo", "-d", "cfo", "-t", "-A", "-c", sql,
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "postgres",
+            "psql",
+            "-U",
+            "cfo",
+            "-d",
+            "cfo",
+            "-t",
+            "-A",
+            "-c",
+            sql,
         ],
-        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if out.returncode != 0:
         raise RuntimeError(f"psql failed: {out.stderr!r}")
@@ -131,7 +158,10 @@ def test_oidc_login_survives_web_restart(live_url):
     # Confirm CFO_DB_DSN is wired through to the running container.
     dsn_check = subprocess.run(
         ["docker", "compose", "exec", "-T", "web", "sh", "-c", "echo $CFO_DB_DSN"],
-        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert dsn_check.stdout.strip(), (
         "CFO_DB_DSN not set in the web container; pg-persistence is not under test"
@@ -152,7 +182,10 @@ def test_oidc_login_survives_web_restart(live_url):
     # ---- Restart the web container — wipes any InMemory state ----
     subprocess.run(
         ["docker", "compose", "restart", "web"],
-        cwd=REPO_ROOT, check=True, capture_output=True, text=True,
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
     )
     _wait_web_ready(live_url)
 

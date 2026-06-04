@@ -37,7 +37,9 @@ def test_empty_spec_no_where():
 
 
 def test_deny_all_emits_where_false():
-    sql, params = build(_spec(deny_all=True), "SELECT * FROM claude_events", event_names=[])
+    sql, params = build(
+        _spec(deny_all=True), "SELECT * FROM claude_events", event_names=[]
+    )
     assert "WHERE FALSE" in sql
     assert params == {}
 
@@ -72,7 +74,9 @@ def test_event_name_prefix_is_prepended():
     # Param values are the prefixed form
     assert "claude_code.tool_result" in params.values()
     # Bare unprefixed form must not be a param value
-    assert "tool_result" not in [v for v in params.values() if v != "claude_code.tool_result"]
+    assert "tool_result" not in [
+        v for v in params.values() if v != "claude_code.tool_result"
+    ]
 
 
 def test_event_name_multiple_prefixed():

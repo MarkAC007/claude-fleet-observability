@@ -132,7 +132,9 @@ class InMemoryAgentTokenStore:
         machine_name: Optional[str],
     ) -> tuple[int, str]:
         code_hash = _sha(code)
-        row = next((r for r in self._claim_rows.values() if r.code_hash == code_hash), None)
+        row = next(
+            (r for r in self._claim_rows.values() if r.code_hash == code_hash), None
+        )
         if row is None:
             raise AgentTokenError("unknown or invalid claim code")
         if row.claimed_at is not None:
@@ -200,8 +202,13 @@ _TOKEN_COLS = (
 
 def _token_row_from_tuple(t: tuple) -> AgentTokenRow:
     return AgentTokenRow(
-        id=t[0], user_id=t[1], token_hash=t[2], machine_id=t[3],
-        machine_name=t[4], issued_at=t[5], last_seen_at=t[6],
+        id=t[0],
+        user_id=t[1],
+        token_hash=t[2],
+        machine_id=t[3],
+        machine_name=t[4],
+        issued_at=t[5],
+        last_seen_at=t[6],
         revoked_at=t[7],
     )
 
@@ -326,8 +333,7 @@ class PgAgentTokenStore:
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "UPDATE cc_agent_tokens SET last_seen_at = now() "
-                    "WHERE id = %s",
+                    "UPDATE cc_agent_tokens SET last_seen_at = now() WHERE id = %s",
                     (token_id,),
                 )
             conn.commit()

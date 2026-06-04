@@ -98,9 +98,7 @@ def plugins(
     # an independent fleet-wide query, not from the LIMIT 100 items list.
     # An operator with > 100 plugin+version pairs would otherwise read a
     # misleading "N plugins" headline that's actually "rows we showed".
-    totals_base, totals_params = ch_build(
-        spec, _BASE, event_names=["plugin_loaded"]
-    )
+    totals_base, totals_params = ch_build(spec, _BASE, event_names=["plugin_loaded"])
     totals_sql = (
         f"WITH plugin_events AS ({totals_base}) "
         "SELECT "

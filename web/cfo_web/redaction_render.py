@@ -41,6 +41,7 @@ BASE_METRICS_PROCESSORS: tuple[str, ...] = (
 
 # ----- per-action processor templates -------------------------------------
 
+
 def _drop(rule: RedactionRule) -> tuple[str, dict]:
     name = f"attributes/redact_m4_drop_{rule.id}"
     body = {
@@ -118,7 +119,9 @@ def render(rules: list[RedactionRule]) -> str:
         # Hard double-check: the rendered name's type prefix must be in the allowlist.
         proc_type = name.split("/", 1)[0]
         if proc_type not in PROCESSOR_TYPE_ALLOWLIST:
-            raise ValueError(f"renderer produced disallowed processor type: {proc_type!r}")
+            raise ValueError(
+                f"renderer produced disallowed processor type: {proc_type!r}"
+            )
         processors[name] = body
         if rule.surface in ("claude_code", "both"):
             log_proc_names.append(name)

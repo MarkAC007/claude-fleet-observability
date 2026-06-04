@@ -18,8 +18,7 @@ from typing import Any, Protocol
 
 
 class ChClient(Protocol):
-    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict]:
-        ...
+    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict]: ...
 
 
 class InMemoryChClient:
@@ -41,9 +40,7 @@ class InMemoryChClient:
         self.responses = list(responses or [])
         self.queries: list[tuple[str, dict[str, Any]]] = []
 
-    def execute(
-        self, sql: str, params: dict[str, Any] | None = None
-    ) -> list[dict]:
+    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict]:
         self.queries.append((sql, dict(params or {})))
         for pred, rows in self.responses:
             if callable(pred):
@@ -73,9 +70,7 @@ class HttpChClient:
             auth = (user, pw)
         self.auth = auth
 
-    def execute(
-        self, sql: str, params: dict[str, Any] | None = None
-    ) -> list[dict]:
+    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict]:
         import httpx
 
         # ClickHouse HTTP bind syntax: pass params via query string with

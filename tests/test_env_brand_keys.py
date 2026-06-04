@@ -51,7 +51,9 @@ def _web_env() -> dict[str, str]:
                 k, v = item.split("=", 1)
                 out[k.strip()] = v.strip()
         return out
-    assert isinstance(env, dict), f"web.environment must be dict or list; got {type(env)}"
+    assert isinstance(env, dict), (
+        f"web.environment must be dict or list; got {type(env)}"
+    )
     return {str(k): str(v) for k, v in env.items()}
 
 

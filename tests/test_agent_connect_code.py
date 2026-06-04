@@ -19,6 +19,7 @@ from cfo_web.agent_tokens import OTC_CHARSET, OTC_LEN
 @pytest.fixture(autouse=True)
 def _reset_stores(monkeypatch):
     from cfo_web import agent_tokens, agent_release_store
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     agent_release_store.set_agent_release_store(
         agent_release_store.InMemoryAgentReleaseStore(),
@@ -39,6 +40,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -62,6 +64,7 @@ def test_connect_code_issued_to_authenticated_user(client):
 
     # OTC actually stored for user 7.
     from cfo_web.agent_tokens import get_agent_token_store
+
     store = get_agent_token_store()
     assert len(store._claim_rows) == 1
     row = next(iter(store._claim_rows.values()))
@@ -75,13 +78,19 @@ def test_connect_code_rejects_unauthenticated(client):
 
 def test_connect_code_writes_audit_row(client):
     from cfo_web.audit_log import get_audit_log_store
+
     before = list(get_audit_log_store().list_all())
     resp = client.post("/api/agent/connect-code", headers=_member_headers(7))
     assert resp.status_code == 201
     after = list(get_audit_log_store().list_all())
     issued = [r for r in after if r.action == "agent_claim_code_issue"]
-    assert len(issued) == len(before) + len([r for r in before if r.action == "agent_claim_code_issue"]) + 1 \
+    assert (
+        len(issued)
+        == len(before)
+        + len([r for r in before if r.action == "agent_claim_code_issue"])
+        + 1
         or len(issued) >= 1
+    )
     row = issued[-1]
     assert row.actor_user_id == 7
 

@@ -53,6 +53,7 @@ def factory_for(cur, conn=None):
     @contextmanager
     def factory():
         yield c
+
     return factory
 
 
@@ -88,16 +89,20 @@ def test_consume_claim_code_mints_token_and_marks_claimed():
     from cfo_web.agent_tokens import PgAgentTokenStore, _sha
 
     code = "ABCD2345"
-    cur = FakeCursor(fetchone_results=[
-        # SELECT id, user_id, expires_at, claimed_at FROM claim WHERE code_hash
-        (5, 7, FUTURE, None),
-        # INSERT INTO cc_agent_tokens RETURNING id, issued_at
-        (12, NOW),
-    ])
+    cur = FakeCursor(
+        fetchone_results=[
+            # SELECT id, user_id, expires_at, claimed_at FROM claim WHERE code_hash
+            (5, 7, FUTURE, None),
+            # INSERT INTO cc_agent_tokens RETURNING id, issued_at
+            (12, NOW),
+        ]
+    )
     conn = FakeConn(cur)
     store = PgAgentTokenStore(factory_for(cur, conn))
     user_id, token_plaintext = store.consume_claim_code(
-        code=code, machine_id="host-A", machine_name="laptop",
+        code=code,
+        machine_id="host-A",
+        machine_name="laptop",
     )
     assert user_id == 7
     assert isinstance(token_plaintext, str)
@@ -150,9 +155,11 @@ def test_consume_raises_when_already_claimed():
 def test_lookup_token_returns_row_for_hash():
     from cfo_web.agent_tokens import PgAgentTokenStore
 
-    cur = FakeCursor(fetchone_results=[
-        (12, 7, "hashvalue", "host-A", "laptop", NOW, None, None),
-    ])
+    cur = FakeCursor(
+        fetchone_results=[
+            (12, 7, "hashvalue", "host-A", "laptop", NOW, None, None),
+        ]
+    )
     store = PgAgentTokenStore(factory_for(cur))
     row = store.lookup_token("plaintext-token")
     assert row is not None and row.id == 12 and row.user_id == 7
@@ -163,10 +170,14 @@ def test_lookup_token_returns_row_for_hash():
 def test_list_for_user_orders_by_id():
     from cfo_web.agent_tokens import PgAgentTokenStore
 
-    cur = FakeCursor(fetchall_results=[[
-        (1, 7, "h1", "host-A", "a", NOW, None, None),
-        (2, 7, "h2", "host-B", "b", NOW, None, None),
-    ]])
+    cur = FakeCursor(
+        fetchall_results=[
+            [
+                (1, 7, "h1", "host-A", "a", NOW, None, None),
+                (2, 7, "h2", "host-B", "b", NOW, None, None),
+            ]
+        ]
+    )
     store = PgAgentTokenStore(factory_for(cur))
     rows = store.list_for_user(user_id=7)
     assert [r.id for r in rows] == [1, 2]

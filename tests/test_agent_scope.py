@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient
 def _reset_stores(monkeypatch):
     monkeypatch.setenv("CFO_AGENT_TOKEN", "org-shared-token")
     from cfo_web import agent_tokens, users, skills_store
+
     agent_tokens.set_agent_token_store(agent_tokens.InMemoryAgentTokenStore())
     skills_store.set_skills_store(skills_store.InMemorySkillsRegistryStore())
     skills_store.set_optins_store(skills_store.InMemorySkillOptinsStore())
@@ -40,19 +41,25 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
 def _bearer(client, machine_id: str = "mach") -> str:
     from cfo_web.users import get_user_store
-    uid = get_user_store().insert(
-        oidc_subject="sub-x",
-        account_uuid="acc-x",
-        email="x@example.com",
-        email_normalized="x@example.com",
-        display_name="x",
-        role="member",
-    ).id
+
+    uid = (
+        get_user_store()
+        .insert(
+            oidc_subject="sub-x",
+            account_uuid="acc-x",
+            email="x@example.com",
+            email_normalized="x@example.com",
+            display_name="x",
+            role="member",
+        )
+        .id
+    )
     code = client.post(
         "/api/agent/connect-code",
         headers={"X-Auth-Role": "member", "X-Auth-User-Id": str(uid)},
@@ -66,7 +73,11 @@ def _bearer(client, machine_id: str = "mach") -> str:
 @pytest.mark.parametrize(
     "path,method,body",
     [
-        ("/api/skills/registry", "POST", {"name": "x", "version": "1.0", "requirement": "mandatory"}),
+        (
+            "/api/skills/registry",
+            "POST",
+            {"name": "x", "version": "1.0", "requirement": "mandatory"},
+        ),
         ("/api/skills/registry/1/approve", "POST", {}),
         ("/api/skills/registry/1/deprecate", "POST", {}),
         ("/api/mcp/allowlist", "POST", {"server_name": "x", "allowed": True}),
@@ -91,9 +102,10 @@ def test_per_user_bearer_cannot_perform_admin_mutations(client, path, method, bo
         f"(status {resp.status_code} — admin-only mutation must reject)"
     )
     # Specifically reject 200/201.
-    assert resp.status_code not in (200, 201), (
-        f"{method} {path} returned success for an agent-bearer-only request"
-    )
+    assert resp.status_code not in (
+        200,
+        201,
+    ), f"{method} {path} returned success for an agent-bearer-only request"
 
 
 def test_per_user_bearer_does_NOT_appear_as_admin_role_header(client):

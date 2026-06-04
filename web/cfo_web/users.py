@@ -157,7 +157,9 @@ def resolve_role(claims: dict[str, Any], cfg: OidcConfig) -> str:
     return "member"
 
 
-def upsert_from_claims(store: UserStore, claims: dict[str, Any], cfg: OidcConfig) -> UserRow:
+def upsert_from_claims(
+    store: UserStore, claims: dict[str, Any], cfg: OidcConfig
+) -> UserRow:
     sub = claims["sub"]
     role = resolve_role(claims, cfg)
     existing = store.find_by_subject(sub)
@@ -399,8 +401,16 @@ class PgUserStore:
                     " email_normalized, display_name, role, team) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
                     "RETURNING id",
-                    (oidc_subject, account_uuid, enduser_id, email,
-                     email_normalized, display_name, role, team),
+                    (
+                        oidc_subject,
+                        account_uuid,
+                        enduser_id,
+                        email,
+                        email_normalized,
+                        display_name,
+                        role,
+                        team,
+                    ),
                 )
                 hit = cur.fetchone()
             conn.commit()

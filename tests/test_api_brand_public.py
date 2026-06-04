@@ -32,7 +32,9 @@ def _set_org_env(monkeypatch):
     monkeypatch.setenv("ORG_PRIMARY", "#1e40af")
     monkeypatch.setenv("ORG_ACCENT", "#f97316")
     monkeypatch.setenv("ORG_DOMAIN", "claude.acme.com")
-    monkeypatch.setenv("ORG_LOGIN_TAGLINE", "Engineering observability for our Anthropic deployment.")
+    monkeypatch.setenv(
+        "ORG_LOGIN_TAGLINE", "Engineering observability for our Anthropic deployment."
+    )
 
 
 @pytest.fixture()
@@ -45,6 +47,7 @@ def client(monkeypatch):
 
     import cfo_web.app as app_mod
     import cfo_web.brand_store as bs_mod
+
     bs_mod.set_brand_store(bs_mod.InMemoryBrandStore())
     importlib.reload(app_mod)
     return TestClient(app_mod.app), bs_mod
@@ -66,7 +69,10 @@ def test_get_api_brand_returns_resolved_env_values(client):
     assert body["primary_hex"] == "#1e40af"
     assert body["accent_hex"] == "#f97316"
     assert body["domain"] == "claude.acme.com"
-    assert body["login_tagline"] == "Engineering observability for our Anthropic deployment."
+    assert (
+        body["login_tagline"]
+        == "Engineering observability for our Anthropic deployment."
+    )
     assert body["assets_dir"] == "/app/brand"
 
 
@@ -83,6 +89,7 @@ def test_get_api_brand_db_row_fills_env_unset_field(client, monkeypatch):
     # Unset ORG_NAME so the DB row gets a chance.
     monkeypatch.delenv("ORG_NAME", raising=False)
     from cfo_web.brand import BrandRow
+
     bs_mod.get_brand_store().upsert(BrandRow(org_name="From DB"))
     body = tc.get("/api/brand").json()
     assert body["org_name"] == "From DB"
@@ -91,6 +98,7 @@ def test_get_api_brand_db_row_fills_env_unset_field(client, monkeypatch):
 def test_get_api_brand_env_wins_over_db_row(client):
     tc, bs_mod = client
     from cfo_web.brand import BrandRow
+
     bs_mod.get_brand_store().upsert(BrandRow(org_name="Shadowed"))
     body = tc.get("/api/brand").json()
     # ORG_NAME env stays "Acme Corp" — DB row is invisible.
@@ -100,6 +108,7 @@ def test_get_api_brand_env_wins_over_db_row(client):
 def test_get_api_brand_no_extra_keys_even_after_db_upsert(client):
     tc, bs_mod = client
     from cfo_web.brand import BrandRow
+
     bs_mod.get_brand_store().upsert(
         BrandRow(org_name="X", custom_css=".body { font-size: 14px; }")
     )

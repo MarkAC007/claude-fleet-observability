@@ -20,6 +20,7 @@ def test_manifest_yaml_exists():
 
 def test_manifest_loadable_and_declares_three_skills():
     from cfo_web.skill_bundle import load_bundle
+
     skills = load_bundle(BUNDLE)
     names = {s.name for s in skills}
     # At least these three; future drops can add more.
@@ -30,6 +31,7 @@ def test_each_skill_has_skill_md_with_matching_frontmatter_name():
     """memory:pattern — name in YAML frontmatter MUST match dir name so
     Claude Code discovery picks it up after the reconcile script lands it."""
     from cfo_web.skill_bundle import load_bundle
+
     for s in load_bundle(BUNDLE):
         skill_md = s.skill_dir / "SKILL.md"
         assert skill_md.exists(), f"{s.name} missing SKILL.md"
@@ -41,6 +43,7 @@ def test_each_skill_has_skill_md_with_matching_frontmatter_name():
 
 def test_mandatory_and_recommended_tiers_present():
     from cfo_web.skill_bundle import load_bundle
+
     bundle = load_bundle(BUNDLE)
     by_req = {s.requirement for s in bundle}
     assert "mandatory" in by_req

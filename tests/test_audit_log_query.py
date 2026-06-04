@@ -19,25 +19,59 @@ def seeded_store():
     s = InMemoryAuditLogStore()
     base = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
     rows = [
-        dict(actor_user_id=1, action="brand.update", target_type="brand", target_id="1",
-             before_json={"org_name": "Old"}, after_json={"org_name": "New"}),
-        dict(actor_user_id=1, action="mcp_allowlist.create", target_type="mcp", target_id="ctx7",
-             before_json=None, after_json={"allowed": True}),
-        dict(actor_user_id=2, action="mcp_allowlist.set_allowed", target_type="mcp", target_id="ctx7",
-             before_json={"allowed": True}, after_json={"allowed": False}),
-        dict(actor_user_id=2, action="skills_registry.approve", target_type="skill", target_id="x",
-             before_json={"status": "review"}, after_json={"status": "approved"}),
-        dict(actor_user_id=1, action="users.role_change", target_type="user", target_id="9",
-             before_json={"role": "member"}, after_json={"role": "admin"}),
+        dict(
+            actor_user_id=1,
+            action="brand.update",
+            target_type="brand",
+            target_id="1",
+            before_json={"org_name": "Old"},
+            after_json={"org_name": "New"},
+        ),
+        dict(
+            actor_user_id=1,
+            action="mcp_allowlist.create",
+            target_type="mcp",
+            target_id="ctx7",
+            before_json=None,
+            after_json={"allowed": True},
+        ),
+        dict(
+            actor_user_id=2,
+            action="mcp_allowlist.set_allowed",
+            target_type="mcp",
+            target_id="ctx7",
+            before_json={"allowed": True},
+            after_json={"allowed": False},
+        ),
+        dict(
+            actor_user_id=2,
+            action="skills_registry.approve",
+            target_type="skill",
+            target_id="x",
+            before_json={"status": "review"},
+            after_json={"status": "approved"},
+        ),
+        dict(
+            actor_user_id=1,
+            action="users.role_change",
+            target_type="user",
+            target_id="9",
+            before_json={"role": "member"},
+            after_json={"role": "admin"},
+        ),
     ]
     # Force deterministic timestamps spaced 1 minute apart.
     for i, r in enumerate(rows):
         row = s.append(**r)
         # Replace the time so order tests stay deterministic.
         s._rows[-1] = AuditLogRow(
-            id=row.id, actor_user_id=row.actor_user_id, action=row.action,
-            target_type=row.target_type, target_id=row.target_id,
-            before_json=row.before_json, after_json=row.after_json,
+            id=row.id,
+            actor_user_id=row.actor_user_id,
+            action=row.action,
+            target_type=row.target_type,
+            target_id=row.target_id,
+            before_json=row.before_json,
+            after_json=row.after_json,
             at=base + timedelta(minutes=i),
         )
     return s, base
@@ -86,9 +120,9 @@ def test_query_filter_by_target_type_and_id(seeded_store):
 def test_query_filter_by_time_range(seeded_store):
     store, base = seeded_store
     # Window: minute 1 through minute 3 inclusive (rows 2,3,4)
-    rows = store.query(since=base + timedelta(minutes=1),
-                       until=base + timedelta(minutes=3),
-                       limit=10)
+    rows = store.query(
+        since=base + timedelta(minutes=1), until=base + timedelta(minutes=3), limit=10
+    )
     assert [r.id for r in rows] == [4, 3, 2]
 
 

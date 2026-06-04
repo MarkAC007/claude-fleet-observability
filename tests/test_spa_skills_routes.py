@@ -51,7 +51,9 @@ def test_admin_skills_has_approval_queue_tab():
     """The admin approval UI is patterned on GitHub PR review (DESIGN §16 UX
     cliff) — Review tab, Approve button, Reject with reason."""
     text = (ROUTES_DIR / "admin.skills.tsx").read_text()
-    assert re.search(r"[Rr]eview", text), "admin.skills.tsx must reference a review/queue concept"
+    assert re.search(r"[Rr]eview", text), (
+        "admin.skills.tsx must reference a review/queue concept"
+    )
     assert re.search(r"[Aa]pprove", text)
     assert re.search(r"[Rr]eject", text)
     assert "reason" in text, "reject must surface a reason text input"

@@ -29,6 +29,5 @@ def test_compose_web_env_passes_through_first_run() -> None:
     # surface open in steady-state.
     val = web_env["CFO_FIRST_RUN"]
     assert val == "${CFO_FIRST_RUN:-}", (
-        f"CFO_FIRST_RUN must be a host-env passthrough with empty default, "
-        f"got {val!r}"
+        f"CFO_FIRST_RUN must be a host-env passthrough with empty default, got {val!r}"
     )

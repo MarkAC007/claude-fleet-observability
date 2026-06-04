@@ -64,6 +64,7 @@ def make_factory(cursor: FakeCursor):
     @contextmanager
     def factory():
         yield FakeConn(cursor)
+
     return factory
 
 
@@ -97,12 +98,20 @@ def test_append_inserts_with_returning_id_and_at():
     col_list_start = sql.upper().find("(")
     col_list_end = sql.upper().find(")")
     column_list = sql[col_list_start : col_list_end + 1].lower()
-    assert "at" not in column_list.replace("actor_user_id", "")  # 'at' is a substring of actor; sanitize
+    assert "at" not in column_list.replace(
+        "actor_user_id", ""
+    )  # 'at' is a substring of actor; sanitize
     # Positional binds, not %(name)s style.
     assert "%s" in sql
     # The five mutating columns are in the bind tuple.
-    assert params == (7, "brand.update", "brand", "1",
-                      '{"org_name": "Old"}', '{"org_name": "New"}')
+    assert params == (
+        7,
+        "brand.update",
+        "brand",
+        "1",
+        '{"org_name": "Old"}',
+        '{"org_name": "New"}',
+    )
 
 
 def test_append_with_null_targets():
@@ -189,10 +198,22 @@ def test_count_emits_count_star_with_same_filters():
 
 def test_query_rows_round_trip_from_fetchall():
     now = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
-    cur = FakeCursor(fetchall_results=[[
-        (1, 7, "brand.update", "brand", "1",
-         {"org_name": "Old"}, {"org_name": "New"}, now),
-    ]])
+    cur = FakeCursor(
+        fetchall_results=[
+            [
+                (
+                    1,
+                    7,
+                    "brand.update",
+                    "brand",
+                    "1",
+                    {"org_name": "Old"},
+                    {"org_name": "New"},
+                    now,
+                ),
+            ]
+        ]
+    )
     store = PgAuditLogStore(make_factory(cur))
     rows = store.query(limit=10)
     assert len(rows) == 1

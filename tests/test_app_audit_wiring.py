@@ -34,18 +34,35 @@ def _run_lifespan(monkeypatch):
 class _StubConn:
     def cursor(self):
         return _StubCur()
-    def commit(self): pass
-    def close(self): pass
-    def __enter__(self): return self
-    def __exit__(self, *_a): return False
+
+    def commit(self):
+        pass
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_a):
+        return False
 
 
 class _StubCur:
-    def execute(self, *_a, **_kw): pass
-    def fetchone(self): return None
-    def fetchall(self): return []
-    def __enter__(self): return self
-    def __exit__(self, *_a): return False
+    def execute(self, *_a, **_kw):
+        pass
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_a):
+        return False
 
 
 def test_lifespan_wires_pg_store_when_dsn_set(monkeypatch):
@@ -54,19 +71,18 @@ def test_lifespan_wires_pg_store_when_dsn_set(monkeypatch):
     # the stub connection to support the context-manager protocol. Use a
     # proper stub conn instead of bare object().
     import psycopg as real_psycopg
+
     monkeypatch.setattr(real_psycopg, "connect", lambda *a, **kw: _StubConn())
     # Stub seed_bootstrap_admin and seed_bundle so lifespan side-effects
     # don't trip on missing DB or skill-bundle.
-    with patch("cfo_web.app.seed_bootstrap_admin"), \
-         patch("cfo_web.app.seed_bundle"):
+    with patch("cfo_web.app.seed_bootstrap_admin"), patch("cfo_web.app.seed_bundle"):
         _run_lifespan(monkeypatch)
     assert isinstance(audit_mod.get_audit_log_store(), audit_mod.PgAuditLogStore)
 
 
 def test_lifespan_leaves_inmemory_when_dsn_unset(monkeypatch):
     monkeypatch.delenv("CFO_DB_DSN", raising=False)
-    with patch("cfo_web.app.seed_bootstrap_admin"), \
-         patch("cfo_web.app.seed_bundle"):
+    with patch("cfo_web.app.seed_bootstrap_admin"), patch("cfo_web.app.seed_bundle"):
         _run_lifespan(monkeypatch)
     # InMemoryAuditLogStore remains the default; the lifespan didn't
     # overwrite it because no DSN was set.

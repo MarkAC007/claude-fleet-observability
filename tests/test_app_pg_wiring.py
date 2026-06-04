@@ -28,12 +28,16 @@ from cfo_web.brand_store import InMemoryBrandStore, PostgresBrandStore
 from cfo_web.local_auth import InMemoryLocalStore, PgLocalStore
 from cfo_web.mcp_allowlist_store import InMemoryMcpAllowlistStore, PgMcpAllowlistStore
 from cfo_web.settings_store import (
-    InMemoryRedactionRulesStore, InMemoryTelemetrySettingsStore,
-    PgRedactionRulesStore, PgTelemetrySettingsStore,
+    InMemoryRedactionRulesStore,
+    InMemoryTelemetrySettingsStore,
+    PgRedactionRulesStore,
+    PgTelemetrySettingsStore,
 )
 from cfo_web.skills_store import (
-    InMemorySkillsRegistryStore, InMemorySkillOptinsStore,
-    PgSkillsRegistryStore, PgSkillOptinsStore,
+    InMemorySkillsRegistryStore,
+    InMemorySkillOptinsStore,
+    PgSkillsRegistryStore,
+    PgSkillOptinsStore,
 )
 from cfo_web.users import InMemoryUserStore, PgUserStore
 
@@ -63,6 +67,7 @@ def _reset_stores():
 
 async def _run_lifespan():
     from cfo_web.app import app, lifespan
+
     async with lifespan(app):
         pass
 
@@ -82,7 +87,8 @@ async def test_no_dsn_keeps_inmemory(monkeypatch):
     from cfo_web.agent_release_store import get_agent_release_store
     from cfo_web.local_auth import get_local_store
     from cfo_web.settings_store import (
-        get_telemetry_settings_store, get_redaction_rules_store,
+        get_telemetry_settings_store,
+        get_redaction_rules_store,
     )
 
     assert isinstance(get_audit_log_store(), InMemoryAuditLogStore)
@@ -101,18 +107,35 @@ async def test_no_dsn_keeps_inmemory(monkeypatch):
 class _StubConn:
     def cursor(self):
         return _StubCur()
-    def commit(self): pass
-    def close(self): pass
-    def __enter__(self): return self
-    def __exit__(self, *_a): return False
+
+    def commit(self):
+        pass
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_a):
+        return False
 
 
 class _StubCur:
-    def execute(self, *_a, **_kw): pass
-    def fetchone(self): return None
-    def fetchall(self): return []
-    def __enter__(self): return self
-    def __exit__(self, *_a): return False
+    def execute(self, *_a, **_kw):
+        pass
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_a):
+        return False
 
 
 def _stub_connect(_dsn, *_a, **_kw):
@@ -126,6 +149,7 @@ async def test_dsn_set_swaps_every_store_to_pg(monkeypatch):
     # Stub psycopg so the lifespan smoke calls (e.g. PgAgentReleaseStore.get()
     # in seed_bootstrap_admin path) don't need a real Postgres.
     import psycopg
+
     monkeypatch.setattr(psycopg, "connect", _stub_connect)
 
     await _run_lifespan()
@@ -139,7 +163,8 @@ async def test_dsn_set_swaps_every_store_to_pg(monkeypatch):
     from cfo_web.agent_release_store import get_agent_release_store
     from cfo_web.local_auth import get_local_store
     from cfo_web.settings_store import (
-        get_telemetry_settings_store, get_redaction_rules_store,
+        get_telemetry_settings_store,
+        get_redaction_rules_store,
     )
 
     assert isinstance(get_audit_log_store(), PgAuditLogStore)

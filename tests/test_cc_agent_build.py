@@ -33,11 +33,16 @@ def built_pyz(tmp_path):
     # Build via shiv's CLI for fidelity with build.sh.
     r = subprocess.run(
         [
-            sys.executable, "-m", "shiv",
-            "-c", "cc-agent",
-            "-o", str(out),
+            sys.executable,
+            "-m",
+            "shiv",
+            "-c",
+            "cc-agent",
+            "-o",
+            str(out),
             "--reproducible",
-            "-p", "/usr/bin/env python3",
+            "-p",
+            "/usr/bin/env python3",
             str(AGENT_ROOT),
         ],
         capture_output=True,
@@ -83,5 +88,6 @@ def test_build_sh_exists_and_executable():
     assert bs.exists()
     import os
     import stat
+
     mode = stat.S_IMODE(os.stat(bs).st_mode)
     assert mode & 0o100, f"build.sh must be user-executable, got {oct(mode)}"

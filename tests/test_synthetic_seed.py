@@ -75,7 +75,8 @@ def test_generate_metrics_covers_anthropic_metrics():
 def test_metrics_carry_join_key_labels():
     metrics = generate_metrics(seed=42)
     cc = [
-        m for m in metrics
+        m
+        for m in metrics
         if m["labels"].get("user_account_uuid") == CC_USER["account_uuid"]
     ]
     cw = [

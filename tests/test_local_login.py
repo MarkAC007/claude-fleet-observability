@@ -1,10 +1,10 @@
 """Local-account fallback for bootstrap admin (DESIGN §5):
 
-  - On startup, if CFO_BOOTSTRAP_ADMIN_EMAIL / _PASSWORD are set and the
-    local_accounts table is empty, seed a bcrypt-hashed admin row + linked
-    users row (role=admin, account_uuid/enduser_id NULL).
-  - POST /auth/local accepts email + password (form), validates against the
-    stored bcrypt hash, issues a session cookie on success.
+- On startup, if CFO_BOOTSTRAP_ADMIN_EMAIL / _PASSWORD are set and the
+  local_accounts table is empty, seed a bcrypt-hashed admin row + linked
+  users row (role=admin, account_uuid/enduser_id NULL).
+- POST /auth/local accepts email + password (form), validates against the
+  stored bcrypt hash, issues a session cookie on success.
 """
 
 from __future__ import annotations

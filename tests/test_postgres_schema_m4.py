@@ -33,9 +33,9 @@ def _table_block(name: str) -> str:
 def test_telemetry_settings_single_row():
     body = _table_block("telemetry_settings")
     # Borrows brand's CHECK (id = 1) single-row pattern.
-    assert re.search(r"\bid\s+INT[^,]*PRIMARY\s+KEY[^,]*DEFAULT\s+1", body, re.IGNORECASE), (
-        "telemetry_settings.id must be INT PRIMARY KEY DEFAULT 1 (single-row)"
-    )
+    assert re.search(
+        r"\bid\s+INT[^,]*PRIMARY\s+KEY[^,]*DEFAULT\s+1", body, re.IGNORECASE
+    ), "telemetry_settings.id must be INT PRIMARY KEY DEFAULT 1 (single-row)"
     assert re.search(r"CHECK\s*\(\s*id\s*=\s*1\s*\)", body, re.IGNORECASE), (
         "telemetry_settings must have CHECK (id = 1) — single-row table"
     )

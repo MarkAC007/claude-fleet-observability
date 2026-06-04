@@ -59,5 +59,7 @@ def test_audit_log_delete_is_not_allowed():
 
 @pytest.mark.integration
 def test_users_role_route_registered():
-    r = httpx.request("PATCH", f"{BASE}/api/users/1/role", json={"role": "admin"}, timeout=5.0)
+    r = httpx.request(
+        "PATCH", f"{BASE}/api/users/1/role", json={"role": "admin"}, timeout=5.0
+    )
     assert r.status_code in (401, 403, 422), r.status_code

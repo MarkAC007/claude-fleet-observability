@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture(autouse=True)
 def _reset_stores(monkeypatch):
     from cfo_web import skills_store, audit_log
+
     skills_store.set_skills_store(skills_store.InMemorySkillsRegistryStore())
     audit_log.set_audit_log_store(audit_log.InMemoryAuditLogStore())
     yield
@@ -27,6 +28,7 @@ def client(monkeypatch):
     monkeypatch.setenv("CFO_OIDC_REDIRECT_URI", "http://localhost/auth/callback")
     monkeypatch.setenv("CFO_SKILL_BUNDLE_ROOT", "/tmp/cfo-no-such-bundle-dir")
     from cfo_web.app import app
+
     return TestClient(app)
 
 
@@ -41,7 +43,12 @@ def _member():
 def _post_draft(client):
     r = client.post(
         "/api/skills/registry",
-        json={"name": "x", "version": "1.0.0", "requirement": "recommended", "description": ""},
+        json={
+            "name": "x",
+            "version": "1.0.0",
+            "requirement": "recommended",
+            "description": "",
+        },
         headers=_admin(),
     )
     assert r.status_code == 201
@@ -50,8 +57,14 @@ def _post_draft(client):
 
 def test_full_lifecycle_draft_review_approved_deprecated(client):
     sid = _post_draft(client)
-    for action, expect_status in [("submit", "review"), ("approve", "approved"), ("deprecate", "deprecated")]:
-        r = client.post(f"/api/skills/registry/{sid}/{action}", json={}, headers=_admin())
+    for action, expect_status in [
+        ("submit", "review"),
+        ("approve", "approved"),
+        ("deprecate", "deprecated"),
+    ]:
+        r = client.post(
+            f"/api/skills/registry/{sid}/{action}", json={}, headers=_admin()
+        )
         assert r.status_code == 200, f"{action}: {r.text}"
         assert r.json()["status"] == expect_status
 

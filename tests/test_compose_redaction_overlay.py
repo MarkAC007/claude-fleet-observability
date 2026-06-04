@@ -68,7 +68,9 @@ def test_web_service_mounts_overlay_file_rw():
         (v for v in vols if "redaction-overlay.yaml" in v),
         None,
     )
-    assert mount is not None, "web must bind-mount redaction-overlay.yaml for apply to write"
+    assert mount is not None, (
+        "web must bind-mount redaction-overlay.yaml for apply to write"
+    )
     assert not mount.endswith(":ro"), f"web overlay mount must be RW; got {mount!r}"
 
 
@@ -109,4 +111,7 @@ def test_base_collector_config_unchanged_processors():
     base_doc = yaml.safe_load(base.read_text())
     pipelines = base_doc["service"]["pipelines"]
     assert "batch" in pipelines["logs"]["processors"]
-    assert "attributes/drop_high_cardinality_for_metrics" in pipelines["metrics"]["processors"]
+    assert (
+        "attributes/drop_high_cardinality_for_metrics"
+        in pipelines["metrics"]["processors"]
+    )

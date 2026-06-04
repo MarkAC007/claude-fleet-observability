@@ -145,9 +145,7 @@ class InMemorySkillsRegistryStore:
 
     def _check(self, cur_status: str, next_status: str) -> None:
         if next_status not in _LEGAL_TRANSITIONS[cur_status]:
-            raise ValueError(
-                f"illegal transition {cur_status}->{next_status}"
-            )
+            raise ValueError(f"illegal transition {cur_status}->{next_status}")
 
     def create_draft(
         self,
@@ -344,13 +342,24 @@ _SKILL_COLS = (
 
 def _skill_from_tuple(t: tuple) -> Skill:
     return Skill(
-        id=t[0], name=t[1], version=t[2], status=t[3], source=t[4],
-        requirement=t[5], owner_user_id=t[6], description=t[7],
+        id=t[0],
+        name=t[1],
+        version=t[2],
+        status=t[3],
+        source=t[4],
+        requirement=t[5],
+        owner_user_id=t[6],
+        description=t[7],
         manifest_json=t[8] if t[8] is not None else {},
-        signature=t[9], created_at=t[10], submitted_at=t[11],
-        approved_at=t[12], approved_by_user_id=t[13],
-        rejected_at=t[14], rejected_by_user_id=t[15],
-        rejection_reason=t[16], deprecated_at=t[17],
+        signature=t[9],
+        created_at=t[10],
+        submitted_at=t[11],
+        approved_at=t[12],
+        approved_by_user_id=t[13],
+        rejected_at=t[14],
+        rejected_by_user_id=t[15],
+        rejection_reason=t[16],
+        deprecated_at=t[17],
         deprecated_by_user_id=t[18],
     )
 
@@ -374,6 +383,7 @@ class PgSkillsRegistryStore:
         manifest_json: dict,
     ) -> Skill:
         import json as _json
+
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -382,20 +392,37 @@ class PgSkillsRegistryStore:
                     " description, manifest_json) "
                     "VALUES (%s, %s, 'draft', 'uploaded', %s, %s, %s, %s::jsonb) "
                     "RETURNING id, created_at",
-                    (name, version, requirement, owner_user_id, description,
-                     _json.dumps(manifest_json)),
+                    (
+                        name,
+                        version,
+                        requirement,
+                        owner_user_id,
+                        description,
+                        _json.dumps(manifest_json),
+                    ),
                 )
                 hit = cur.fetchone()
             conn.commit()
         return Skill(
-            id=hit[0], name=name, version=version, status="draft",
-            source="uploaded", requirement=requirement,
-            owner_user_id=owner_user_id, description=description,
-            manifest_json=manifest_json, signature=None,
-            created_at=hit[1], submitted_at=None, approved_at=None,
-            approved_by_user_id=None, rejected_at=None,
-            rejected_by_user_id=None, rejection_reason=None,
-            deprecated_at=None, deprecated_by_user_id=None,
+            id=hit[0],
+            name=name,
+            version=version,
+            status="draft",
+            source="uploaded",
+            requirement=requirement,
+            owner_user_id=owner_user_id,
+            description=description,
+            manifest_json=manifest_json,
+            signature=None,
+            created_at=hit[1],
+            submitted_at=None,
+            approved_at=None,
+            approved_by_user_id=None,
+            rejected_at=None,
+            rejected_by_user_id=None,
+            rejection_reason=None,
+            deprecated_at=None,
+            deprecated_by_user_id=None,
         )
 
     def upsert_bundled(
@@ -412,6 +439,7 @@ class PgSkillsRegistryStore:
         deprecated_at, *_by_user_id) are preserved across re-seeds. Mirrors the
         memory:pattern 'idempotent-seed' Anti from M5."""
         import json as _json
+
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -424,8 +452,13 @@ class PgSkillsRegistryStore:
                     "  description = EXCLUDED.description, "
                     "  manifest_json = EXCLUDED.manifest_json "
                     "RETURNING " + _SKILL_COLS,
-                    (name, version, requirement, description,
-                     _json.dumps(manifest_json)),
+                    (
+                        name,
+                        version,
+                        requirement,
+                        description,
+                        _json.dumps(manifest_json),
+                    ),
                 )
                 hit = cur.fetchone()
             conn.commit()
@@ -468,8 +501,11 @@ class PgSkillsRegistryStore:
             params.append(requirement)
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         sql = (
-            "SELECT " + _SKILL_COLS + " FROM skills_registry "
-            + where + " ORDER BY name, version"
+            "SELECT "
+            + _SKILL_COLS
+            + " FROM skills_registry "
+            + where
+            + " ORDER BY name, version"
         )
         with self._connect() as conn:
             with conn.cursor() as cur:
@@ -508,8 +544,10 @@ class PgSkillsRegistryStore:
                     raise KeyError(skill_id)
                 self._check(row[0], target_status)
                 sql = (
-                    "UPDATE skills_registry SET " + ", ".join(set_fragments)
-                    + " WHERE id = %s RETURNING " + _SKILL_COLS
+                    "UPDATE skills_registry SET "
+                    + ", ".join(set_fragments)
+                    + " WHERE id = %s RETURNING "
+                    + _SKILL_COLS
                 )
                 cur.execute(sql, tuple(params + [skill_id]))
                 hit = cur.fetchone()
@@ -518,14 +556,16 @@ class PgSkillsRegistryStore:
 
     def submit(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
         return self._transition(
-            skill_id, "review",
+            skill_id,
+            "review",
             ["status = 'review'", "submitted_at = now()"],
             [],
         )
 
     def approve(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
         return self._transition(
-            skill_id, "approved",
+            skill_id,
+            "approved",
             [
                 "status = 'approved'",
                 "approved_at = now()",
@@ -542,7 +582,8 @@ class PgSkillsRegistryStore:
         reason: str,
     ) -> Skill:
         return self._transition(
-            skill_id, "rejected",
+            skill_id,
+            "rejected",
             [
                 "status = 'rejected'",
                 "rejected_at = now()",
@@ -554,7 +595,8 @@ class PgSkillsRegistryStore:
 
     def revise(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
         return self._transition(
-            skill_id, "draft",
+            skill_id,
+            "draft",
             [
                 "status = 'draft'",
                 "rejection_reason = NULL",
@@ -566,7 +608,8 @@ class PgSkillsRegistryStore:
 
     def deprecate(self, skill_id: int, *, actor_user_id: int | None) -> Skill:
         return self._transition(
-            skill_id, "deprecated",
+            skill_id,
+            "deprecated",
             [
                 "status = 'deprecated'",
                 "deprecated_at = now()",
@@ -595,8 +638,7 @@ class PgSkillOptinsStore:
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "DELETE FROM skill_optins "
-                    "WHERE user_id = %s AND skill_name = %s",
+                    "DELETE FROM skill_optins WHERE user_id = %s AND skill_name = %s",
                     (user_id, skill_name),
                 )
             conn.commit()

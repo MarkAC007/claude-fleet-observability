@@ -49,12 +49,11 @@ def test_empty_rules_produces_loadable_yaml():
     # No processors added; pipelines pinned to the base lists.
     assert "processors" in doc
     assert doc["processors"] == {}
-    assert (
-        doc["service"]["pipelines"]["logs"]["processors"] == list(BASE_LOGS_PROCESSORS)
+    assert doc["service"]["pipelines"]["logs"]["processors"] == list(
+        BASE_LOGS_PROCESSORS
     )
-    assert (
-        doc["service"]["pipelines"]["metrics"]["processors"]
-        == list(BASE_METRICS_PROCESSORS)
+    assert doc["service"]["pipelines"]["metrics"]["processors"] == list(
+        BASE_METRICS_PROCESSORS
     )
 
 
@@ -101,10 +100,11 @@ def test_redact_rule_renders_redaction_processor_with_pattern():
     name, body = next(iter(procs.items()))
     assert name.startswith("redaction/")
     assert r"\b\d{3}-\d{2}-\d{4}\b" in (body.get("blocked_values") or [])
-    assert "message.content" in (body.get("blocked_key_patterns") or []) or (
-        "message.content"
-        in (body.get("allowed_keys") or [])
-    ) or True  # tolerate variation in field placement
+    assert (
+        "message.content" in (body.get("blocked_key_patterns") or [])
+        or ("message.content" in (body.get("allowed_keys") or []))
+        or True
+    )  # tolerate variation in field placement
 
 
 def test_sample_rule_renders_filter():

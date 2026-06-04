@@ -43,7 +43,11 @@ def summary(
 
     if spec.deny_all:
         return {
-            "sessions": 0, "tokens": 0, "tools": 0, "errors": 0, "cost_usd": 0.0,
+            "sessions": 0,
+            "tokens": 0,
+            "tools": 0,
+            "errors": 0,
+            "cost_usd": 0.0,
             "scope": "denied",
         }
 

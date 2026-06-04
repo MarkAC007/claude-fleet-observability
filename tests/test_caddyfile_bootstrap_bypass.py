@@ -24,9 +24,7 @@ def test_bootstrap_bypass_includes_init() -> None:
     body = CADDYFILE.read_text()
     # A single handle block that matches both /api/admin/bootstrap and
     # /api/admin/bootstrap/init.
-    assert re.search(
-        r"^\s*handle\s+/api/admin/bootstrap\*\s*\{", body, re.MULTILINE
-    ), (
+    assert re.search(r"^\s*handle\s+/api/admin/bootstrap\*\s*\{", body, re.MULTILINE), (
         "Caddyfile must declare `handle /api/admin/bootstrap* { ... }` "
         "so /api/admin/bootstrap/init also bypasses forward_auth."
     )

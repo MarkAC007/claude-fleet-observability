@@ -33,8 +33,10 @@ def _reload_app(monkeypatch, *, traces_enabled: bool):
     else:
         monkeypatch.delenv("CFO_TRACES_ENABLED", raising=False)
     import cfo_web.traces_api
+
     reload(cfo_web.traces_api)
     import cfo_web.app as appmod
+
     reload(appmod)
     return appmod
 

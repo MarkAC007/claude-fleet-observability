@@ -35,7 +35,9 @@ def _table_block(name: str) -> str:
 def test_cc_agent_tokens_has_machine_binding():
     body = _table_block("cc_agent_tokens")
     assert re.search(
-        r"\bmachine_id\b\s+TEXT[^,]*NOT\s+NULL", body, re.IGNORECASE,
+        r"\bmachine_id\b\s+TEXT[^,]*NOT\s+NULL",
+        body,
+        re.IGNORECASE,
     ), "cc_agent_tokens must have NOT NULL `machine_id` TEXT column"
     assert re.search(r"\bmachine_name\b\s+TEXT\b", body, re.IGNORECASE), (
         "cc_agent_tokens must have a `machine_name` TEXT column"
@@ -79,7 +81,9 @@ def test_cc_agent_claim_codes_table_present():
     ), "code_hash must be UNIQUE"
     # expiry
     assert re.search(
-        r"\bexpires_at\b\s+TIMESTAMPTZ[^,]*NOT\s+NULL", body, re.IGNORECASE,
+        r"\bexpires_at\b\s+TIMESTAMPTZ[^,]*NOT\s+NULL",
+        body,
+        re.IGNORECASE,
     ), "cc_agent_claim_codes must have NOT NULL `expires_at` TIMESTAMPTZ"
     # single-use marker — nullable, set on claim
     assert re.search(r"\bclaimed_at\b\s+TIMESTAMPTZ\b", body, re.IGNORECASE), (

@@ -50,8 +50,11 @@ def _audit_append_calls(tree: ast.Module):
         cur = callee.value
         chain_has_audit = False
         while True:
-            if isinstance(cur, ast.Call) and isinstance(cur.func, ast.Name) \
-                    and cur.func.id == "get_audit_log_store":
+            if (
+                isinstance(cur, ast.Call)
+                and isinstance(cur.func, ast.Name)
+                and cur.func.id == "get_audit_log_store"
+            ):
                 chain_has_audit = True
                 break
             if isinstance(cur, ast.Attribute):
@@ -130,10 +133,12 @@ def test_behavioural_audit_row_for_agent_token_issue_has_no_token():
             after_json={"user_id": 1, "machine_id": "m1", "machine_name": "host"},
         )
         rows = store.list_all()
-        blob = json.dumps([
-            {"action": r.action, "before": r.before_json, "after": r.after_json}
-            for r in rows
-        ])
+        blob = json.dumps(
+            [
+                {"action": r.action, "before": r.before_json, "after": r.after_json}
+                for r in rows
+            ]
+        )
         assert "cca-" not in blob
         assert '"token"' not in blob
         assert '"secret"' not in blob

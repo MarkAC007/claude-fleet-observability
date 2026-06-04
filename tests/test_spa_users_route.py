@@ -7,7 +7,12 @@ from pathlib import Path
 
 SPA_ROUTE = (
     Path(__file__).resolve().parent.parent
-    / "web" / "cfo_web" / "ui" / "src" / "routes" / "admin.users.tsx"
+    / "web"
+    / "cfo_web"
+    / "ui"
+    / "src"
+    / "routes"
+    / "admin.users.tsx"
 )
 
 

@@ -11,7 +11,9 @@ def _text():
 
 
 def test_listens_on_7780():
-    assert re.search(r":7780\s*\{", _text()), "Caddyfile must declare a `:7780 {` site block"
+    assert re.search(r":7780\s*\{", _text()), (
+        "Caddyfile must declare a `:7780 {` site block"
+    )
 
 
 def test_proxies_otlp_to_collector_4318():
@@ -83,9 +85,7 @@ def test_request_header_strip_runs_before_forward_auth():
     # Strip comments before matching so a `forward_auth` mention inside
     # a docstring doesn't shadow the live directive.
     text = "\n".join(ln.split("#", 1)[0] for ln in _text().splitlines())
-    block = re.search(
-        r"route\s*\{(.*?forward_auth.*?)\}", text, re.DOTALL
-    )
+    block = re.search(r"route\s*\{(.*?forward_auth.*?)\}", text, re.DOTALL)
     assert block, (
         "Catch-all handler must wrap its directives in `route {}` "
         "so source order overrides Caddy's default directive order; "
@@ -125,7 +125,9 @@ def test_auth_paths_bypass_forward_auth():
         r"handle\s+/auth/\*\s*\{[^}]*reverse_proxy\s+web:8000",
         text,
         re.DOTALL,
-    ), "Caddyfile must `handle /auth/* { reverse_proxy web:8000 }` to bypass forward_auth"
+    ), (
+        "Caddyfile must `handle /auth/* { reverse_proxy web:8000 }` to bypass forward_auth"
+    )
 
 
 def test_otlp_paths_not_behind_forward_auth():
@@ -135,9 +137,7 @@ def test_otlp_paths_not_behind_forward_auth():
     # Strip comments so we only inspect live directives.
     live = "\n".join(ln.split("#", 1)[0] for ln in text.splitlines())
     # forward_auth must not appear inside a `handle /v1/...` block.
-    bad = re.search(
-        r"handle\s+/v1/[^\{]*\{[^}]*forward_auth", live, re.DOTALL
-    )
+    bad = re.search(r"handle\s+/v1/[^\{]*\{[^}]*forward_auth", live, re.DOTALL)
     assert not bad, "OTLP /v1/* paths must not be behind forward_auth"
     # The /v1/* routing must still exist — either as a top-level matcher or
     # as a `handle /v1/*` block. (M2 moved to the second form so the handle's
@@ -154,5 +154,7 @@ def test_no_tls_directives_in_m1():
     # M1 is plain HTTP (Anti: in the plan). Specifically forbid `tls`, `acme_*`,
     # and `auto_https` enable. Allow `auto_https off` since that's a disable.
     stripped = "\n".join(ln.split("#", 1)[0] for ln in text.splitlines())
-    assert not re.search(r"^\s*tls\b", stripped, re.MULTILINE), "M1 must NOT terminate TLS"
+    assert not re.search(r"^\s*tls\b", stripped, re.MULTILINE), (
+        "M1 must NOT terminate TLS"
+    )
     assert not re.search(r"\bacme_[a-z_]+\b", stripped), "M1 must NOT configure ACME"

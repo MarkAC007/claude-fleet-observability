@@ -33,7 +33,13 @@ M7_DEV_DEPS = {
 
 
 def _load_package():
-    path = Path(__file__).resolve().parent.parent / "web" / "cfo_web" / "ui" / "package.json"
+    path = (
+        Path(__file__).resolve().parent.parent
+        / "web"
+        / "cfo_web"
+        / "ui"
+        / "package.json"
+    )
     return json.loads(path.read_text())
 
 
