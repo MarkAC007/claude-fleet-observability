@@ -9,6 +9,9 @@ import { HookActivity } from "../components/panels/HookActivity";
 import { CostPanel } from "../components/panels/CostPanel";
 import { ErrorsPanel } from "../components/panels/ErrorsPanel";
 import { SkillsPanel } from "../components/panels/SkillsPanel";
+import { PluginsPanel } from "../components/panels/PluginsPanel";
+import { SubagentsPanel } from "../components/panels/SubagentsPanel";
+import { ModelsPanel } from "../components/panels/ModelsPanel";
 
 export const Route = createRoute({
   getParentRoute: () => RootRoute,
@@ -24,8 +27,11 @@ function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TokenUsageChart spec={spec} />
         <CostPanel spec={spec} />
+        <ModelsPanel spec={spec} />
         <SkillsPanel spec={spec} />
+        <PluginsPanel spec={spec} />
         <ToolLatency spec={spec} />
+        <SubagentsPanel spec={spec} />
         <EditAcceptance spec={spec} />
         <ErrorsPanel spec={spec} />
         <HookActivity spec={spec} />
