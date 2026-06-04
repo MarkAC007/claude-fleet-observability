@@ -48,12 +48,14 @@ jobs:
       - name: Install bandit
         run: python -m pip install --upgrade pip bandit
 
-      - name: Run bandit (HIGH severity only — gates merges; MEDIUM is advisory below)
-        run: bandit -r web/cfo_web -q -lll
-
-      - name: Run bandit (MEDIUM advisory — informational, never fails)
-        run: bandit -r web/cfo_web -q -ll || true
-        continue-on-error: true
+      # GH #39: the HIGH gate has been clean since the recent panel-API
+      # cleanup. MEDIUM still surfaces noisy B608 false positives on the
+      # PgStore string concatenation pattern (column-list literals + %s
+      # binding); see bandit.yml in the repo root for the triage notes
+      # and the rule skip. MEDIUM is now also gating since the noise is
+      # silenced.
+      - name: Run bandit (HIGH + MEDIUM — gates merges)
+        run: bandit -c bandit.yml -r web/cfo_web -q -ll
 
   trivy:
     runs-on: ubuntu-latest

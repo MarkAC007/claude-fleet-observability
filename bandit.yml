@@ -1,0 +1,34 @@
+# Bandit config — GH #39 triage.
+#
+# All 20 MEDIUM findings on web/cfo_web/ at the time of triage were B608
+# ("possible SQL injection vector through string-based query construction").
+# Every occurrence was reviewed manually:
+#
+#   web/cfo_web/agent_release_store.py:143-150
+#   web/cfo_web/audit_log.py:313, 355
+#   web/cfo_web/panels/models.py:56, 120
+#   web/cfo_web/panels/plugins.py:61, 103
+#   web/cfo_web/panels/skills.py:102, 140
+#   web/cfo_web/panels/subagents.py:57, 97
+#   web/cfo_web/panels/summary.py:73
+#   web/cfo_web/skills_store.py:446, 471, 481, 504, 520, 547
+#
+# In each case, the string concatenation interpolates only code-controlled
+# constants (column-name literals, precomputed _COLS / placeholder strings,
+# the output of ch_query.build() which itself bind-parameterizes user input).
+# Every user-input value flows through %s / psycopg parameter binding —
+# never via the interpolated string. Bandit B608 is a pattern check that
+# cannot statically distinguish "interpolating a constant column list" from
+# "interpolating user data," so it flags safe parameterized code.
+#
+# We skip B608 repo-wide to keep the bandit signal:noise ratio high — a
+# legitimate SQL-injection regression would still get caught by code review
+# plus the parameterized-query AST lint in
+# tests/test_m9_1_antis.py::test_no_user_input_fstring_sql_in_pg_stores.
+#
+# If you need to add a new PgStore method, follow the project pattern:
+#   - column lists are literal strings inside the SELECT/INSERT
+#   - WHERE values bind via %s, never via f-string interpolation
+#   - the AST lint above enforces this at CI time
+skips:
+  - B608
