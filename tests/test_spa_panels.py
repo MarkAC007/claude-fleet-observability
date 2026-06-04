@@ -19,6 +19,9 @@ PANELS = [
     "CostPanel",
     "ErrorsPanel",
     "SkillsPanel",
+    "PluginsPanel",
+    "SubagentsPanel",
+    "ModelsPanel",
     # Productivity removed when the dashboard dropped the all-zero
     # Commits/PRs/LoC tile — see feat/dashboard-improvements. If the
     # producer for those metrics ever lands, re-add it here AND in

@@ -65,7 +65,10 @@ from cfo_web.skills_store import (
 from cfo_web.metrics_explorer import router as metrics_explorer_router
 from cfo_web.panels.cost import cost as cost_panel
 from cfo_web.panels.errors import errors as errors_panel
+from cfo_web.panels.models import models as models_panel
+from cfo_web.panels.plugins import plugins as plugins_panel
 from cfo_web.panels.skills import skills as skills_activity_panel
+from cfo_web.panels.subagents import subagents as subagents_panel
 from cfo_web.panels.filter_options import filter_options
 from cfo_web.panels.hooks import hooks_activity
 from cfo_web.panels.productivity import productivity
@@ -604,6 +607,45 @@ def api_skills_activity(request: Request) -> dict:
     ctx = _ctx_from_headers(request)
     deps = panel_dependencies()
     return skills_activity_panel(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/plugins/deployed")
+def api_plugins_deployed(request: Request) -> dict:
+    """What plugins are deployed across the fleet, by version."""
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return plugins_panel(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/subagents/activity")
+def api_subagents_activity(request: Request) -> dict:
+    """Per-subagent runs + tokens + duration."""
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return subagents_panel(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/models/usage")
+def api_models_usage(request: Request) -> dict:
+    """Per-model cost + token + latency split."""
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return models_panel(
         ctx,
         _params_from_query(request),
         ch=deps["ch"],
