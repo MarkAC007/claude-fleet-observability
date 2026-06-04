@@ -28,6 +28,11 @@ class UserRow:
     email_normalized: str | None = None
     display_name: str | None = None
     role: str = "member"
+    # Admin-managed team tag. Filter `?team=foo` resolves through this
+    # column to the matching users' account_uuid / enduser_id set, so a
+    # team is whatever-the-admin-decides — not an OTLP resource attr the
+    # client has to opt into. (See cfo_web.filters.parse_query.)
+    team: str | None = None
 
 
 class UserStore(Protocol):
@@ -42,6 +47,16 @@ class UserStore(Protocol):
     def get(self, user_id: int) -> UserRow | None: ...
     def insert(self, **fields: Any) -> UserRow: ...
     def update_role(self, user_id: int, role: str) -> None: ...
+    # Admin sets a user's team tag. Empty / None clears it.
+    def update_team(self, user_id: int, team: str | None) -> None: ...
+    # Resolve a team tag to the set of users in that team. Used by
+    # filters.parse_query to translate `?team=foo` into the set of
+    # account_uuids / enduser_ids that should flow into the scope predicate.
+    def list_by_team(self, team: str) -> list[UserRow]: ...
+    # Distinct team tags currently in use. Backs the FilterBar dropdown
+    # without relying on list_users() (which caps at 500 rows and would
+    # silently lose teams that only exist on later rows).
+    def list_teams(self) -> list[str]: ...
     # Re-bind an existing user row to a new oidc_subject. Used by
     # upsert_from_claims when the OIDC provider issues a new subject for an
     # already-known email — avoids a duplicate users row keyed by the same
@@ -97,6 +112,17 @@ class InMemoryUserStore:
     def update_role(self, user_id: int, role: str) -> None:
         if user_id in self._rows:
             self._rows[user_id].role = role
+
+    def update_team(self, user_id: int, team: str | None) -> None:
+        if user_id in self._rows:
+            # Treat empty string as clear, mirroring the PG path.
+            self._rows[user_id].team = team if team else None
+
+    def list_by_team(self, team: str) -> list[UserRow]:
+        return [r for r in self._rows.values() if r.team == team]
+
+    def list_teams(self) -> list[str]:
+        return sorted({r.team for r in self._rows.values() if r.team})
 
     def update_last_seen(self, user_id: int) -> None:
         # The InMemory store doesn't track timestamps in M2.
@@ -283,6 +309,7 @@ class PgUserStore:
             email_normalized=t[5],
             display_name=t[6],
             role=t[7],
+            team=t[8],
         )
 
     def find_by_subject(self, sub: str) -> UserRow | None:
@@ -290,7 +317,7 @@ class PgUserStore:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
-                    "email_normalized, display_name, role FROM users "
+                    "email_normalized, display_name, role, team FROM users "
                     "WHERE oidc_subject = %s",
                     (sub,),
                 )
@@ -302,7 +329,7 @@ class PgUserStore:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
-                    "email_normalized, display_name, role FROM users "
+                    "email_normalized, display_name, role, team FROM users "
                     "WHERE account_uuid = %s",
                     (account_uuid,),
                 )
@@ -314,7 +341,7 @@ class PgUserStore:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
-                    "email_normalized, display_name, role FROM users "
+                    "email_normalized, display_name, role, team FROM users "
                     "WHERE enduser_id = %s",
                     (enduser_id,),
                 )
@@ -326,7 +353,7 @@ class PgUserStore:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
-                    "email_normalized, display_name, role FROM users "
+                    "email_normalized, display_name, role, team FROM users "
                     "WHERE email_normalized = %s",
                     (email_normalized,),
                 )
@@ -347,7 +374,7 @@ class PgUserStore:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
-                    "email_normalized, display_name, role FROM users "
+                    "email_normalized, display_name, role, team FROM users "
                     "WHERE id = %s",
                     (user_id,),
                 )
@@ -362,17 +389,18 @@ class PgUserStore:
         email_normalized = fields.get("email_normalized")
         display_name = fields.get("display_name")
         role = fields.get("role", "member")
+        team = fields.get("team")
 
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO users "
                     "(oidc_subject, account_uuid, enduser_id, email, "
-                    " email_normalized, display_name, role) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+                    " email_normalized, display_name, role, team) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
                     "RETURNING id",
                     (oidc_subject, account_uuid, enduser_id, email,
-                     email_normalized, display_name, role),
+                     email_normalized, display_name, role, team),
                 )
                 hit = cur.fetchone()
             conn.commit()
@@ -385,6 +413,7 @@ class PgUserStore:
             email_normalized=email_normalized,
             display_name=display_name,
             role=role,
+            team=team,
         )
 
     def update_role(self, user_id: int, role: str) -> None:
@@ -395,6 +424,40 @@ class PgUserStore:
                     (role, user_id),
                 )
             conn.commit()
+
+    def update_team(self, user_id: int, team: str | None) -> None:
+        # Empty string is normalized to NULL so list_by_team("") never
+        # returns the silent "unassigned" set.
+        normalized = team if team else None
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE users SET team = %s WHERE id = %s",
+                    (normalized, user_id),
+                )
+            conn.commit()
+
+    def list_by_team(self, team: str) -> list[UserRow]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
+                    "email_normalized, display_name, role, team FROM users "
+                    "WHERE team = %s ORDER BY id ASC",
+                    (team,),
+                )
+                hits = cur.fetchall()
+        return [self._row_from_tuple(h) for h in hits]
+
+    def list_teams(self) -> list[str]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT DISTINCT team FROM users "
+                    "WHERE team IS NOT NULL ORDER BY team"
+                )
+                rows = cur.fetchall()
+        return [r[0] for r in rows]
 
     def update_last_seen(self, user_id: int) -> None:
         with self._connect() as conn:
@@ -410,7 +473,7 @@ class PgUserStore:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, oidc_subject, account_uuid, enduser_id, email, "
-                    "email_normalized, display_name, role FROM users "
+                    "email_normalized, display_name, role, team FROM users "
                     "ORDER BY id ASC LIMIT 500"
                 )
                 hits = cur.fetchall()

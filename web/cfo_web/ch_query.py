@@ -60,20 +60,35 @@ def build(
     params: dict[str, Any] = {}
 
     # 1. Scope predicate (first).
+    #
+    # Both identity types can be populated at once when the team filter
+    # resolves to a mix of OAuth (account_uuid) and non-OAuth (enduser_id)
+    # users — typical for an enterprise team that has both human laptops
+    # signed in via OIDC and CI bots reporting under a stable enduser_id.
+    # The old `if/elif` silently dropped the non-OAuth side; OR-combine
+    # them so neither identity type leaks past the scope.
+    account_clause: str | None = None
+    enduser_clause: str | None = None
     if spec.account_uuids:
         names = []
         for i, v in enumerate(spec.account_uuids):
             key = f"scope_account_uuid_{i}"
             params[key] = v
             names.append(f"%({key})s")
-        clauses.append(f"account_uuid IN ({', '.join(names)})")
-    elif spec.enduser_ids:
+        account_clause = f"account_uuid IN ({', '.join(names)})"
+    if spec.enduser_ids:
         names = []
         for i, v in enumerate(spec.enduser_ids):
             key = f"scope_enduser_id_{i}"
             params[key] = v
             names.append(f"%({key})s")
-        clauses.append(f"enduser_id IN ({', '.join(names)})")
+        enduser_clause = f"enduser_id IN ({', '.join(names)})"
+    if account_clause and enduser_clause:
+        clauses.append(f"({account_clause} OR {enduser_clause})")
+    elif account_clause:
+        clauses.append(account_clause)
+    elif enduser_clause:
+        clauses.append(enduser_clause)
 
     # 2. Range window — always present when range is set.
     if spec.range_start is not None and spec.range_end is not None:

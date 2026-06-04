@@ -116,6 +116,30 @@ def test_team_clause_for_claude_code_uses_event_attr():
     assert params["team"] == "platform"
 
 
+def test_mixed_identity_types_or_combined_in_scope_predicate():
+    """Codex review HIGH#2: a team filter that resolves to a mix of
+    account_uuids and enduser_ids must emit both as ONE first WHERE
+    clause joined by OR — not silently drop the enduser_id side."""
+    spec = _spec(
+        account_uuids=["acc_A", "acc_B"],
+        enduser_ids=["eu_C", "eu_D"],
+    )
+    sql, params = build(spec, "SELECT * FROM claude_events", event_names=[])
+    where_pos = sql.upper().index("WHERE")
+    rest = sql[where_pos:]
+    # The scope predicate (everything up to the first " AND ") must
+    # contain BOTH identity columns.
+    first_predicate = rest.split(" AND ")[0]
+    assert "account_uuid IN" in first_predicate
+    assert "enduser_id IN" in first_predicate
+    assert " OR " in first_predicate
+    # All four bind values must be present.
+    assert params["scope_account_uuid_0"] == "acc_A"
+    assert params["scope_account_uuid_1"] == "acc_B"
+    assert params["scope_enduser_id_0"] == "eu_C"
+    assert params["scope_enduser_id_1"] == "eu_D"
+
+
 def test_range_window_clause_present():
     spec = _spec(account_uuids=["acc_M"])
     sql, params = build(spec, "SELECT * FROM claude_events", event_names=[])

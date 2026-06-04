@@ -94,45 +94,55 @@ def test_member_scope_filters_to_own_via_query():
     assert params["scope_account_uuid_0"] == "acc_A"
 
 
-def test_team_two_paths_claude_code_surface():
-    """team=platform for the Claude Code surface translates to an event
-    resource-attr filter — visible in the ClickHouse SQL."""
+def test_team_filter_resolves_to_account_uuid_scope():
+    """PR #3 replaces the old §4 dual-path team semantics (resource-attr for
+    Claude Code surface, Postgres-map post-filter for Cowork) with a single
+    admin-managed users.team resolution at parse_query time. After this PR,
+    `?team=platform` on either surface lands in spec.account_uuids via the
+    user store, so the panel sees the team filter as a scope predicate on
+    the join key — no more dual-path code path in the panel handler."""
+    store = _store_two_users()
+    # Tag alice with team=platform via the store. After this, parse_query's
+    # team resolution should put acc_A into spec.account_uuids.
+    alice = store.find_by_email_normalized("alice@acme.com")
+    store.update_team(alice.id, "platform")
+
     ch = InMemoryChClient(seed=[])
     sessions(
         ctx=AuthCtx(role="admin"),
         params={"team": "platform", "source": "claude_code"},
         ch=ch,
         prom=InMemoryPromClient(),
+        store=store,
+        teams_by_account_uuid={},
+        teams_by_enduser_id={},
+    )
+    assert ch.queries, "expected at least one query"
+    sql, params = ch.queries[0]
+    # The resource-attr clause must NOT appear — the team filter is purely
+    # identity-based now.
+    assert "resources['team']" not in sql
+    # acc_A is in the scope predicate (first WHERE clause after WHERE).
+    assert "account_uuid IN" in sql
+    assert "acc_A" in params.values()
+
+
+def test_team_filter_with_no_members_denies_all():
+    """An admin can ask for a team that isn't populated. parse_query sets
+    spec.deny_all so the panel returns zero rows rather than silently
+    falling back to the full-fleet view (which would surprise the operator
+    who typed `team=` specifically to scope down)."""
+    ch = InMemoryChClient(seed=[
+        {"session_id": "s_x", "user_id": "u1", "account_uuid": "acc_A",
+         "enduser_id": "", "started": "2026-05-15T10:00:00Z"},
+    ])
+    out = sessions(
+        ctx=AuthCtx(role="admin"),
+        params={"team": "unknown-team"},
+        ch=ch,
+        prom=InMemoryPromClient(),
         store=_store_two_users(),
         teams_by_account_uuid={},
         teams_by_enduser_id={},
     )
-    assert ch.queries
-    sql, params = ch.queries[0]
-    assert "resources['team']" in sql or "ResourceAttributes['team']" in sql
-    assert params["team"] == "platform"
-
-
-def test_team_two_paths_cowork_surface():
-    """team=platform for the Cowork surface translates via Postgres users.team
-    join — visible by the per-row team annotation."""
-    fake_rows = [
-        {"session_id": "s_alice", "user_id": "u1", "account_uuid": "acc_A", "enduser_id": "", "started": "2026-05-15T10:00:00Z"},
-        {"session_id": "s_carol", "user_id": "u2", "account_uuid": "", "enduser_id": "carol@acme.com", "started": "2026-05-15T11:00:00Z"},
-    ]
-    ch = InMemoryChClient(seed=fake_rows)
-    teams_by_account_uuid = {"acc_A": "platform"}
-    teams_by_enduser_id = {"carol@acme.com": "research"}
-
-    out = sessions(
-        ctx=AuthCtx(role="admin"),
-        params={"team": "platform", "source": "claude_desktop_cowork"},
-        ch=ch,
-        prom=InMemoryPromClient(),
-        store=_store_two_users(),
-        teams_by_account_uuid=teams_by_account_uuid,
-        teams_by_enduser_id=teams_by_enduser_id,
-    )
-    # Cowork team filter: emit only rows whose user resolves to team=platform.
-    ids = {r["session_id"] for r in out["items"]}
-    assert ids == {"s_alice"}
+    assert out["items"] == []

@@ -51,34 +51,58 @@ def build(
     if spec.deny_all:
         return f"({promql_name}) * 0", spec.range_start, spec.range_end, spec.range_step
 
-    labels: list[str] = []
-
-    # Scope label first.
-    if spec.account_uuids:
-        # Multi-user uses regex alternation; single user uses an exact match.
-        if len(spec.account_uuids) == 1:
-            labels.append(f'user_account_uuid="{_quote(spec.account_uuids[0])}"')
-        else:
-            joined = "|".join(_quote(u) for u in spec.account_uuids)
-            labels.append(f'user_account_uuid=~"{joined}"')
-    elif spec.enduser_ids:
-        if len(spec.enduser_ids) == 1:
-            labels.append(f'enduser_id="{_quote(spec.enduser_ids[0])}"')
-        else:
-            joined = "|".join(_quote(u) for u in spec.enduser_ids)
-            labels.append(f'enduser_id=~"{joined}"')
-
+    # Scope label first. Both account_uuids and enduser_ids can be populated
+    # at once when the team filter resolves to a mix of identity types — see
+    # the equivalent comment in ch_query.build(). PromQL can't OR two
+    # label-matchers inside a single selector, so compose with `or`
+    # between two metric expressions.
+    account_labels = _scope_account_labels(spec)
+    enduser_labels = _scope_enduser_labels(spec)
+    aux_labels: list[str] = []
     if spec.team is not None:
-        labels.append(f'team="{_quote(spec.team)}"')
+        aux_labels.append(f'team="{_quote(spec.team)}"')
     if spec.app_entrypoint is not None:
-        labels.append(f'app_entrypoint="{_quote(spec.app_entrypoint)}"')
+        aux_labels.append(f'app_entrypoint="{_quote(spec.app_entrypoint)}"')
     if spec.host_name is not None:
-        labels.append(f'host_name="{_quote(spec.host_name)}"')
+        aux_labels.append(f'host_name="{_quote(spec.host_name)}"')
 
-    if labels:
-        selector = "{" + ", ".join(labels) + "}"
-        promql = f"{promql_name}{selector}"
+    if account_labels and enduser_labels:
+        # `(metric{acct=A} or metric{enduser=B})` — `or` is set-union over
+        # series. Aux labels apply to both halves.
+        left = _with_selector(promql_name, account_labels + aux_labels)
+        right = _with_selector(promql_name, enduser_labels + aux_labels)
+        promql = f"({left} or {right})"
+    elif account_labels:
+        promql = _with_selector(promql_name, account_labels + aux_labels)
+    elif enduser_labels:
+        promql = _with_selector(promql_name, enduser_labels + aux_labels)
+    elif aux_labels:
+        promql = _with_selector(promql_name, aux_labels)
     else:
         promql = promql_name
 
     return promql, spec.range_start, spec.range_end, spec.range_step
+
+
+def _scope_account_labels(spec: FilterSpec) -> list[str]:
+    if not spec.account_uuids:
+        return []
+    if len(spec.account_uuids) == 1:
+        return [f'user_account_uuid="{_quote(spec.account_uuids[0])}"']
+    joined = "|".join(_quote(u) for u in spec.account_uuids)
+    return [f'user_account_uuid=~"{joined}"']
+
+
+def _scope_enduser_labels(spec: FilterSpec) -> list[str]:
+    if not spec.enduser_ids:
+        return []
+    if len(spec.enduser_ids) == 1:
+        return [f'enduser_id="{_quote(spec.enduser_ids[0])}"']
+    joined = "|".join(_quote(u) for u in spec.enduser_ids)
+    return [f'enduser_id=~"{joined}"']
+
+
+def _with_selector(promql_name: str, labels: list[str]) -> str:
+    if not labels:
+        return promql_name
+    return f"{promql_name}{{{', '.join(labels)}}}"
