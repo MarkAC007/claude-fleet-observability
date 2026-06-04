@@ -127,6 +127,60 @@ def test_team_filter_resolves_to_account_uuid_scope():
     assert "acc_A" in params.values()
 
 
+def test_events_count_uses_count_star_not_user_prompt_filter():
+    """GH #28: the SQL must group across ALL events for the session and
+    return total telemetry rows in `events`. The old code filtered to
+    `event_name='claude_code.user_prompt'` before aggregating, so the
+    `events` column silently undercounted (3 instead of 119 in repro)."""
+    ch = InMemoryChClient(seed=[])
+    sessions(
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        prom=InMemoryPromClient(),
+        store=_store_two_users(),
+        teams_by_account_uuid={},
+        teams_by_enduser_id={},
+    )
+    assert ch.queries, "expected the panel to emit a query"
+    sql, params = ch.queries[0]
+    # `count() AS events` must be a plain count over the filtered window,
+    # not a count restricted to one event_name.
+    assert "count() AS events" in sql
+    # Prompts column lets the panel still show how many user prompts.
+    assert "countIf(event_name = 'claude_code.user_prompt') AS prompts" in sql
+    # event_name IN (...) must NOT be present — that's the bug pattern.
+    assert "event_name IN" not in sql
+
+
+def test_session_groups_by_session_id_only():
+    """Codex review of GH #28 fix: bundling user_id / account_uuid /
+    enduser_id into GROUP BY splits a single session into multiple rows
+    whenever the identity attributes aren't stable across all the session's
+    events (e.g. Claude Code starts anonymous, signs in mid-session, emits
+    later events with account_uuid set). Group at session_id granularity
+    and pick a representative identity via `any()` / `anyIf(... != '')`."""
+    ch = InMemoryChClient(seed=[])
+    sessions(
+        ctx=AuthCtx(role="admin"),
+        params={},
+        ch=ch,
+        prom=InMemoryPromClient(),
+        store=_store_two_users(),
+        teams_by_account_uuid={},
+        teams_by_enduser_id={},
+    )
+    sql, _ = ch.queries[0]
+    # Grouping at session_id only.
+    assert "GROUP BY session_id\n" in sql + "\n" or "GROUP BY session_id " in sql + " "
+    # Identity columns come through anyIf so a partially-identified
+    # session collapses to one row with the non-empty value picked.
+    assert "anyIf(account_uuid, account_uuid != '') AS account_uuid" in sql
+    assert "anyIf(enduser_id, enduser_id != '') AS enduser_id" in sql
+    # user_id can use any() — it's stable per session in practice.
+    assert "any(user_id) AS user_id" in sql
+
+
 def test_team_filter_with_no_members_denies_all():
     """An admin can ask for a team that isn't populated. parse_query sets
     spec.deny_all so the panel returns zero rows rather than silently

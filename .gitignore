@@ -20,6 +20,14 @@ eggs/
 .eggs/
 lib/
 lib64/
+
+# GH #42 root cause: the Python-virtualenv `lib/` pattern above was
+# shadowing the SPA's `web/cfo_web/ui/src/lib/` directory, silently
+# excluding api.ts from commits. Builds passed locally (file present
+# in worktree) but failed in CI (file absent from fresh clone). Re-include
+# the SPA library tree explicitly.
+!web/cfo_web/ui/src/lib/
+!web/cfo_web/ui/src/lib/**
 parts/
 sdist/
 var/

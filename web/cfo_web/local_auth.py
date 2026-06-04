@@ -149,12 +149,36 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 def seed_bootstrap_admin(users: UserStore, locals_: LocalStore) -> None:
-    """Idempotent: if locals_ already has a row, do nothing."""
+    """Idempotent: if locals_ already has a row, do nothing.
+
+    GH #38: the previous version exited silently on every skip condition,
+    so an operator who'd set the env vars but had a partly-initialized DB
+    (or a misconfigured locals_ store) saw `Application startup complete`
+    with no diagnostic and `POST /auth/local` 401'ing forever. Emit a
+    single-line audit on every code path so the failure mode is visible
+    in `docker compose logs web | grep bootstrap-admin`.
+    """
+    import sys
+
+    def _log(msg: str) -> None:
+        # stdlib logging isn't configured at lifespan time; uvicorn buffers
+        # its own logger differently. Print to stderr — guaranteed to land
+        # in `docker compose logs web`.
+        print(f"bootstrap-admin: {msg}", file=sys.stderr, flush=True)
+
     email = os.environ.get("CFO_BOOTSTRAP_ADMIN_EMAIL", "").strip()
     password = os.environ.get("CFO_BOOTSTRAP_ADMIN_PASSWORD", "")
     if not email or not password:
+        _log(
+            "skipped — CFO_BOOTSTRAP_ADMIN_EMAIL or "
+            "CFO_BOOTSTRAP_ADMIN_PASSWORD missing"
+        )
         return
     if locals_.count() > 0:
+        _log(
+            f"skipped — local_accounts already has {locals_.count()} row(s); "
+            "delete them if you want to re-seed"
+        )
         return
     norm = email.lower()
     user_row = users.insert(
@@ -174,3 +198,7 @@ def seed_bootstrap_admin(users: UserStore, locals_: LocalStore) -> None:
     )
     # Zero out the password from process env post-seed so it doesn't sit in /proc.
     os.environ["CFO_BOOTSTRAP_ADMIN_PASSWORD"] = ""
+    _log(
+        f"seeded user_id={user_row.id} email={email} role=admin; "
+        "password zeroed from env"
+    )

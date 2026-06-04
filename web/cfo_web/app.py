@@ -176,7 +176,18 @@ app.include_router(mcp_router)
 app.include_router(agent_router)
 app.include_router(audit_log_router)
 app.include_router(users_router)
-app.include_router(traces_router)
+# GH #29: Tempo-backed routes 404 when CFO_TRACES_ENABLED isn't "true",
+# but OpenAPI still advertised them — confusing operators and API
+# consumers who saw a documented endpoint that never worked. Always
+# register so the 404 path is consistent (no SPA catchall fall-through),
+# but exclude from OpenAPI when disabled so /openapi.json only lists
+# endpoints the deployment actually serves.
+_TRACES_INCLUDED_IN_SCHEMA = (
+    os.environ.get("CFO_TRACES_ENABLED", "false").lower() == "true"
+)
+app.include_router(
+    traces_router, include_in_schema=_TRACES_INCLUDED_IN_SCHEMA,
+)
 app.include_router(metrics_explorer_router)
 
 _DIST = Path(__file__).resolve().parent / "static" / "dist"
@@ -818,7 +829,13 @@ def _render_whats_slow_page(rows: list[dict]) -> str:
 """
 
 
-@app.get("/dashboard/whats-slow")
+# GH #29: same OpenAPI-only gating for the SSR view. The handler keeps
+# its env-time 404 so disabled deployments don't expose the endpoint,
+# but `include_in_schema` removes the unmet-promise entry from the spec.
+@app.get(
+    "/dashboard/whats-slow",
+    include_in_schema=_TRACES_INCLUDED_IN_SCHEMA,
+)
 def dashboard_whats_slow() -> Response:
     if not _traces_enabled():
         return JSONResponse({"detail": "Not Found"}, status_code=404)
