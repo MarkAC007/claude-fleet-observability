@@ -359,3 +359,122 @@ def test_missing_email_falls_through_to_insert():
     )
     assert a.id != b.id
     assert len(store.list_users()) == 2
+
+
+def test_rebind_uses_single_atomic_call(monkeypatch):
+    """GH #52: the rebind path must call store.rebind_oidc_subject() ONCE,
+    not the three separate update_* methods. The old flow committed each
+    update independently; two concurrent same-email logins could interleave
+    and leave the row in a mixed state.
+
+    Wrap each method on a real store with a counter so we can assert
+    exactly which path the upsert took."""
+    _audit()
+    store = InMemoryUserStore()
+    cfg = _cfg()
+
+    # Seed the row that will be rebound.
+    store.insert(
+        oidc_subject="sub-old",
+        account_uuid="acc_1",
+        email="alice@example.com",
+        email_normalized="alice@example.com",
+        role="member",
+    )
+
+    calls: dict[str, int] = {
+        "update_oidc_subject": 0,
+        "update_role": 0,
+        "update_last_seen": 0,
+        "rebind_oidc_subject": 0,
+    }
+
+    def _track(name: str, original):
+        def wrapped(*args, **kwargs):
+            calls[name] += 1
+            return original(*args, **kwargs)
+        return wrapped
+
+    monkeypatch.setattr(
+        store,
+        "update_oidc_subject",
+        _track("update_oidc_subject", store.update_oidc_subject),
+    )
+    monkeypatch.setattr(
+        store, "update_role", _track("update_role", store.update_role)
+    )
+    monkeypatch.setattr(
+        store,
+        "update_last_seen",
+        _track("update_last_seen", store.update_last_seen),
+    )
+    monkeypatch.setattr(
+        store,
+        "rebind_oidc_subject",
+        _track("rebind_oidc_subject", store.rebind_oidc_subject),
+    )
+
+    rebound = upsert_from_claims(
+        store,
+        {
+            "sub": "sub-new",
+            "email": "alice@example.com",
+            "account_uuid": "acc_1",
+            "email_verified": True,
+            "groups": ["members"],
+        },
+        cfg,
+    )
+
+    assert rebound.oidc_subject == "sub-new"
+    assert calls["rebind_oidc_subject"] == 1, (
+        "rebind path must use the single atomic method (GH #52)"
+    )
+    # The three legacy methods must NOT be called by the rebind path.
+    assert calls["update_oidc_subject"] == 0
+    assert calls["update_role"] == 0
+    assert calls["update_last_seen"] == 0
+
+
+def test_pg_rebind_uses_single_commit():
+    """GH #52 at the PgUserStore layer: rebind_oidc_subject must run ONE
+    SQL statement under ONE connection/commit. Counts the executed
+    statements through a fake cursor."""
+    from cfo_web.users import PgUserStore
+
+    executed: list[tuple] = []
+    commits = 0
+
+    class FakeCursor:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def execute(self, sql, params=None):
+            executed.append((sql, params))
+        def fetchone(self): return None
+        def fetchall(self): return []
+
+    class FakeConn:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def cursor(self): return FakeCursor()
+        def commit(self):
+            nonlocal commits
+            commits += 1
+
+    def _factory():
+        return FakeConn()
+
+    store = PgUserStore(_factory)
+    store.rebind_oidc_subject(
+        user_id=7, oidc_subject="sub-new", role="admin",
+    )
+    assert len(executed) == 1, (
+        f"rebind must run one statement; got {len(executed)}: {executed}"
+    )
+    assert commits == 1, (
+        f"rebind must commit once; got {commits}"
+    )
+    sql, params = executed[0]
+    assert "UPDATE users" in sql
+    assert "oidc_subject" in sql and "role" in sql and "last_seen_at" in sql
+    assert params == ("sub-new", "admin", 7)

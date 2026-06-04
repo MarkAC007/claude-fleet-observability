@@ -64,6 +64,17 @@ class UserStore(Protocol):
     def update_oidc_subject(self, user_id: int, oidc_subject: str) -> None: ...
     def update_last_seen(self, user_id: int) -> None: ...
     def list_users(self) -> list[UserRow]: ...
+    # GH #52: atomic rebind for upsert_from_claims. Three updates
+    # (oidc_subject, role, last_seen) in one DB transaction so two
+    # concurrent same-email logins can't interleave and leave the row in
+    # a mixed state (A's subject + B's role + A's last_seen). Stores
+    # without real transactions (the in-memory test store) implement
+    # this as the three sequential writes — the property under test is
+    # "callers no longer issue three separate commits", not transactional
+    # semantics in the fake.
+    def rebind_oidc_subject(
+        self, *, user_id: int, oidc_subject: str, role: str,
+    ) -> None: ...
 
 
 class InMemoryUserStore:
@@ -99,6 +110,17 @@ class InMemoryUserStore:
         row = self._rows.get(user_id)
         if row is not None:
             row.oidc_subject = oidc_subject
+
+    def rebind_oidc_subject(
+        self, *, user_id: int, oidc_subject: str, role: str,
+    ) -> None:
+        # The fake doesn't actually need transaction semantics; the value
+        # is in callers using the single method instead of three separate
+        # writes (which would commit independently against PgUserStore).
+        row = self._rows.get(user_id)
+        if row is not None:
+            row.oidc_subject = oidc_subject
+            row.role = role
 
     def get(self, user_id: int) -> UserRow | None:
         return self._rows.get(user_id)
@@ -222,9 +244,15 @@ def upsert_from_claims(
     if rebind_candidate is not None:
         old_subject = rebind_candidate.oidc_subject
         old_role = rebind_candidate.role
-        store.update_oidc_subject(rebind_candidate.id, sub)
-        store.update_role(rebind_candidate.id, role)
-        store.update_last_seen(rebind_candidate.id)
+        # GH #52: one transactional write — previously this was three
+        # separate `with self._connect() as conn: ... conn.commit()`
+        # blocks (update_oidc_subject + update_role + update_last_seen),
+        # so two concurrent same-email logins could interleave and leave
+        # the row in a mixed state (A's subject + B's role + A's
+        # last_seen). The atomic method closes that window.
+        store.rebind_oidc_subject(
+            user_id=rebind_candidate.id, oidc_subject=sub, role=role,
+        )
         _audit_oidc_rebind(
             user_id=rebind_candidate.id,
             old_subject=old_subject,
@@ -475,6 +503,25 @@ class PgUserStore:
                 cur.execute(
                     "UPDATE users SET last_seen_at = now() WHERE id = %s",
                     (user_id,),
+                )
+            conn.commit()
+
+    def rebind_oidc_subject(
+        self, *, user_id: int, oidc_subject: str, role: str,
+    ) -> None:
+        # GH #52: one connection, one commit. The old upsert_from_claims
+        # flow split this into three separate connection/commit pairs
+        # (update_oidc_subject + update_role + update_last_seen), so two
+        # concurrent same-email logins could interleave their writes
+        # and leave the row in a mixed state. A single UPDATE under
+        # one commit closes that window.
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE users "
+                    "SET oidc_subject = %s, role = %s, last_seen_at = now() "
+                    "WHERE id = %s",
+                    (oidc_subject, role, user_id),
                 )
             conn.commit()
 
