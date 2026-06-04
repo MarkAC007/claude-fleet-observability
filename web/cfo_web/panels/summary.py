@@ -1,11 +1,23 @@
 """/api/summary panel.
 
-KPI quartet: sessions / tokens / tools / errors. Sessions and tools/errors
-come from ClickHouse event counts; tokens + cost come from Prometheus.
-Sessions used to use the `claude_code_session_count_total` Prom metric,
-which Anthropic's collector does not emit in practice — so the UI showed
-0 even with real activity. Counting `DISTINCT session_id` in ClickHouse
-matches what the Sessions table panel sees (#28).
+KPI quartet: sessions / tokens / tools / errors + headline cost.
+
+ALL five fields come from ClickHouse event counts so the KPI numbers
+match the per-model / per-skill / per-session breakdowns the rest of
+the dashboard renders. Earlier this used Prometheus counters for
+tokens + cost — but those have severe scrape-window undercount issues
+(observed ~85× off on live data on 2026-06-04) because Prom only
+captures the last batch sent per scrape interval. The per-event store
+is the ground truth.
+
+  * sessions — `COUNT(DISTINCT session_id)` over user_prompt + tool_result
+    + api_request + api_error events.
+  * tokens   — `sum(input + output + cache_read + cache_creation)` over
+    api_request events. Matches what the Models / Token Usage panels show.
+  * cost_usd — `sum(cost_usd)` over api_request events. Matches Models +
+    Cost panels exactly.
+  * tools    — `COUNT(*)` over tool_result events.
+  * errors   — `COUNT(*)` over api_error events.
 """
 
 from __future__ import annotations
@@ -14,24 +26,8 @@ from cfo_web.ch_client import ChClient
 from cfo_web.ch_query import build as ch_build
 from cfo_web.filters import parse_query
 from cfo_web.prom_client import PromClient
-from cfo_web.prom_query import build as prom_build
 from cfo_web.scope import AuthCtx, scope_to_filter
 from cfo_web.users import UserStore
-
-
-def _scalar(rows: list[dict]) -> float:
-    """Reduce a Prometheus query_range result to a single scalar (sum across
-    series, last bucket per series)."""
-    total = 0.0
-    for series in rows:
-        values = series.get("values") or []
-        if not values:
-            continue
-        try:
-            total += float(values[-1][1])
-        except (TypeError, ValueError, IndexError):
-            continue
-    return total
 
 
 def summary(
@@ -39,7 +35,7 @@ def summary(
     params: dict,
     *,
     ch: ChClient,
-    prom: PromClient,
+    prom: PromClient,  # kept in signature for backwards compat with wiring
     store: UserStore,
 ) -> dict:
     spec = parse_query(params, store=store)
@@ -51,19 +47,40 @@ def summary(
             "scope": "denied",
         }
 
-    # Prometheus side: tokens + cost (both are real, scraped counters).
-    tok_promql, s, e, step = prom_build(spec, metric="token_usage")
-    cost_promql, _, _, _ = prom_build(spec, metric="cost_usage")
-    tokens = int(_scalar(prom.query_range(tok_promql, start=s, end=e, step=step)))
-    cost_usd = round(_scalar(prom.query_range(cost_promql, start=s, end=e, step=step)), 4)
-
-    # ClickHouse side: sessions (DISTINCT session_id), tools (tool_result
-    # count), errors (api_error count).
+    # api_request → tokens + cost (ground truth, per-event).
+    #
+    # Must match the Models panel's totals exactly. Models excludes rows with
+    # empty model (`WHERE model != ''`) before summing, so we do the same here
+    # via the same CTE shape — otherwise events that lack a model attribute
+    # would inflate the KPI total above what the per-model breakdown shows.
+    req_base_sql, req_params = ch_build(
+        spec,
+        "SELECT "
+        "LogAttributes['model']        AS model, "
+        "toFloat64OrZero(LogAttributes['cost_usd'])             AS cost_usd, "
+        "toFloat64OrZero(LogAttributes['input_tokens'])         AS input_tokens, "
+        "toFloat64OrZero(LogAttributes['output_tokens'])        AS output_tokens, "
+        "toFloat64OrZero(LogAttributes['cache_read_tokens'])    AS cache_read_tokens, "
+        "toFloat64OrZero(LogAttributes['cache_creation_tokens']) AS cache_creation_tokens "
+        "FROM cfo.claude_events",
+        event_names=["api_request"],
+    )
+    req_sql = (
+        f"WITH reqs AS ({req_base_sql}) "
+        "SELECT "
+        "round(sum(cost_usd), 4) AS cost_usd, "
+        "toUInt64(sum(input_tokens) + sum(output_tokens) "
+        "       + sum(cache_read_tokens) + sum(cache_creation_tokens)) AS tokens "
+        "FROM reqs "
+        "WHERE model != ''"
+    )
+    # sessions — DISTINCT session_id across the activity-bearing events.
     sess_sql, sess_params = ch_build(
         spec,
         "SELECT COUNT(DISTINCT session_id) AS n FROM cfo.claude_events",
         event_names=["user_prompt", "tool_result", "api_request", "api_error"],
     )
+    # tools + errors — straight COUNT(*) over the right event_name.
     tool_sql, tool_params = ch_build(
         spec,
         "SELECT COUNT(*) AS n FROM cfo.claude_events",
@@ -74,9 +91,18 @@ def summary(
         "SELECT COUNT(*) AS n FROM cfo.claude_events",
         event_names=["api_error"],
     )
+
+    req_rows = ch.execute(req_sql, req_params)
     sess_rows = ch.execute(sess_sql, sess_params)
     tool_rows = ch.execute(tool_sql, tool_params)
     err_rows = ch.execute(err_sql, err_params)
+
+    if req_rows:
+        tokens = int(req_rows[0].get("tokens") or 0)
+        cost_usd = float(req_rows[0].get("cost_usd") or 0.0)
+    else:
+        tokens = 0
+        cost_usd = 0.0
     sessions = int(sess_rows[0]["n"]) if sess_rows else 0
     tools = int(tool_rows[0]["n"]) if tool_rows else 0
     errors = int(err_rows[0]["n"]) if err_rows else 0
