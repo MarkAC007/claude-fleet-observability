@@ -72,13 +72,25 @@ def _login_sso(page: Page) -> None:
         "a:has-text('Continue with'), button:has-text('Continue with')"
     ).first
     sso_button.click()
-    # mock-oidc renders a simple form; pick alice@example.com.
     page.wait_for_load_state("networkidle")
-    page.fill(
-        "input[name='login'], input[name='username'], input[type='email']",
-        SSO_EMAIL,
-    )
-    page.locator("button[type='submit']").first.click()
+    # The in-repo mock-oidc auto-grants the code without prompting, so the
+    # browser lands directly on $BASE_URL/* without rendering a username
+    # form. Production IdPs render a real form. Handle either path: if a
+    # login input shows up within 2s, fill it; otherwise we're already
+    # authenticated and the wait_for_url below will return immediately.
+    try:
+        page.wait_for_selector(
+            "input[name='login'], input[name='username'], input[type='email']",
+            timeout=2000,
+        )
+        page.fill(
+            "input[name='login'], input[name='username'], input[type='email']",
+            SSO_EMAIL,
+        )
+        page.locator("button[type='submit']").first.click()
+    except Exception:
+        # No prompt — mock-oidc / silent SSO. Continue to the wait below.
+        pass
     page.wait_for_url(f"{BASE_URL}/**", timeout=15000)
     page.wait_for_load_state("networkidle")
 
