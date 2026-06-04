@@ -88,18 +88,25 @@
     }
 
     handle {
-        # Defensive: strip any client-supplied X-Auth-* before the
-        # forward_auth round-trip so a malicious request can't pre-set
-        # the role / user_id headers the upstream trusts. forward_auth's
-        # copy_headers re-populates them with values from /auth/forward.
-        request_header -X-Auth-User-Id
-        request_header -X-Auth-Role
-        request_header -X-Auth-Account-Uuid
-        request_header -X-Auth-Enduser-Id
-        forward_auth web:8000 {
-            uri /auth/forward
-            copy_headers X-Auth-User-Id X-Auth-Role X-Auth-Account-Uuid X-Auth-Enduser-Id
+        # `route {}` is required here because Caddy's default directive
+        # order in `handle {}` puts `request_header` AFTER `forward_auth`,
+        # which would DELETE the X-Auth-* headers forward_auth just set —
+        # making the strip a self-DoS. Inside `route`, directives execute
+        # in source order: strip first, then forward_auth, then proxy.
+        route {
+            # Defensive: drop any client-supplied X-Auth-* on the way in
+            # so a malicious request can't pre-set the role / user_id
+            # headers the upstream trusts. forward_auth's copy_headers
+            # re-populates them from /auth/forward's response.
+            request_header -X-Auth-User-Id
+            request_header -X-Auth-Role
+            request_header -X-Auth-Account-Uuid
+            request_header -X-Auth-Enduser-Id
+            forward_auth web:8000 {
+                uri /auth/forward
+                copy_headers X-Auth-User-Id X-Auth-Role X-Auth-Account-Uuid X-Auth-Enduser-Id
+            }
+            reverse_proxy web:8000
         }
-        reverse_proxy web:8000
     }
 }

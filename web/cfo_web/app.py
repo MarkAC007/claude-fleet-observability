@@ -65,6 +65,7 @@ from cfo_web.skills_store import (
 from cfo_web.metrics_explorer import router as metrics_explorer_router
 from cfo_web.panels.cost import cost as cost_panel
 from cfo_web.panels.errors import errors as errors_panel
+from cfo_web.panels.skills import skills as skills_activity_panel
 from cfo_web.panels.filter_options import filter_options
 from cfo_web.panels.hooks import hooks_activity
 from cfo_web.panels.productivity import productivity
@@ -589,6 +590,20 @@ def api_errors(request: Request) -> dict:
     ctx = _ctx_from_headers(request)
     deps = panel_dependencies()
     return errors_panel(
+        ctx,
+        _params_from_query(request),
+        ch=deps["ch"],
+        store=get_user_store(),
+    )
+
+
+@app.get("/api/skills/activity")
+def api_skills_activity(request: Request) -> dict:
+    """Per-skill invocation count + cost + tokens. Distinct from
+    /api/skills/manifest (M5 governance registry)."""
+    ctx = _ctx_from_headers(request)
+    deps = panel_dependencies()
+    return skills_activity_panel(
         ctx,
         _params_from_query(request),
         ch=deps["ch"],
