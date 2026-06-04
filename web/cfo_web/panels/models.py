@@ -83,14 +83,31 @@ def models(
         }
         for r in rows
     ]
+    # Fleet-wide totals from a fresh query so a > 50-model fleet doesn't
+    # under-report cost / tokens (codex finding 2026-06-04). Operationally
+    # important here: the headline cost figure is the budget number.
+    totals_base, totals_params = ch_build(
+        spec, _BASE, event_names=["api_request"]
+    )
+    totals_sql = (
+        f"WITH reqs AS ({totals_base}) "
+        "SELECT "
+        "round(sum(cost_usd), 4) AS cost_usd, "
+        "toUInt64(sum(input_tokens) + sum(output_tokens) "
+        "       + sum(cache_read_tokens) + sum(cache_creation_tokens)) AS tokens "
+        "FROM reqs "
+        "WHERE model != ''"
+    )
+    totals_rows = ch.execute(totals_sql, totals_params)
+    if totals_rows:
+        total_cost_usd = float(totals_rows[0].get("cost_usd") or 0.0)
+        total_tokens = int(totals_rows[0].get("tokens") or 0)
+    else:
+        total_cost_usd = 0.0
+        total_tokens = 0
+
     return {
         "items": items,
-        "total_cost_usd": round(sum(i["cost_usd"] for i in items), 4),
-        "total_tokens": sum(
-            i["input_tokens"]
-            + i["output_tokens"]
-            + i["cache_read_tokens"]
-            + i["cache_creation_tokens"]
-            for i in items
-        ),
+        "total_cost_usd": total_cost_usd,
+        "total_tokens": total_tokens,
     }

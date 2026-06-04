@@ -41,7 +41,12 @@ def test_aggregates_runs_tokens_duration():
             "p95_duration_ms": 16000,
         },
     ]
-    ch = InMemoryChClient(seed=rows)
+    ch = InMemoryChClient(
+        responses=[
+            (lambda sql, _p: "GROUP BY agent_type" in sql, rows),
+            (lambda sql, _p: "GROUP BY" not in sql, [{"runs": 7, "tokens": 147000}]),
+        ]
+    )
     out = subagents(
         ctx=AuthCtx(role="admin"),
         params={},

@@ -15,7 +15,7 @@ def _store():
 
 
 def test_aggregates_per_model():
-    rows = [
+    items_rows = [
         {
             "model": "claude-opus-4-7",
             "requests": 800,
@@ -43,7 +43,14 @@ def test_aggregates_per_model():
             "p95_duration_ms": 2200,
         },
     ]
-    ch = InMemoryChClient(seed=rows)
+    # Route the two queries by SQL fingerprint: the items query uses
+    # GROUP BY model, the totals query has no GROUP BY.
+    ch = InMemoryChClient(
+        responses=[
+            (lambda sql, _p: "GROUP BY model" in sql, items_rows),
+            (lambda sql, _p: "GROUP BY model" not in sql, [{"cost_usd": 23.3, "tokens": 1705000}]),
+        ]
+    )
     out = models(
         ctx=AuthCtx(role="admin"),
         params={},
@@ -51,7 +58,7 @@ def test_aggregates_per_model():
         store=_store(),
     )
     assert out["total_cost_usd"] == 23.3
-    assert out["total_tokens"] == 50000 + 60000 + 1500000 + 25000 + 10000 + 8000 + 50000 + 2000
+    assert out["total_tokens"] == 1705000
     top = out["items"][0]
     assert top["model"] == "claude-opus-4-7"
     assert top["cost_usd"] == 22.5

@@ -92,7 +92,7 @@ export function PluginsPanel({ spec }: { spec: FilterSpec }) {
             <tbody>
               {items.map((i) => (
                 <tr
-                  key={`${i.plugin}-${i.version}-${i.marketplace}`}
+                  key={`${i.plugin}-${i.version}-${i.marketplace}-${i.scope}`}
                   className="border-t border-zinc-900"
                 >
                   <td

@@ -2,7 +2,8 @@
 
 Each `subagent_completed` event carries:
   * agent_type (e.g. general-purpose, code-simplifier)
-  * agent.source (built-in, user-defined)
+  * agent.source (built-in, user-defined) — shown as a representative
+    sample via `any(...)`; stable per agent_type in practice
   * duration_ms
   * total_tokens
   * total_tool_uses
@@ -89,8 +90,26 @@ def subagents(
         }
         for r in rows
     ]
+    # Fleet-wide totals from a fresh query so a > 50-group fleet doesn't
+    # under-report the headline numbers (codex finding 2026-06-04).
+    totals_base, totals_params = ch_build(
+        spec, _BASE, event_names=["subagent_completed"]
+    )
+    totals_sql = (
+        f"WITH runs AS ({totals_base}) "
+        "SELECT count() AS runs, toUInt64(sum(tokens)) AS tokens FROM runs "
+        "WHERE agent_type != ''"
+    )
+    totals_rows = ch.execute(totals_sql, totals_params)
+    if totals_rows:
+        total_runs = int(totals_rows[0].get("runs") or 0)
+        total_tokens = int(totals_rows[0].get("tokens") or 0)
+    else:
+        total_runs = 0
+        total_tokens = 0
+
     return {
         "items": items,
-        "total_runs": sum(i["runs"] for i in items),
-        "total_tokens": sum(i["total_tokens"] for i in items),
+        "total_runs": total_runs,
+        "total_tokens": total_tokens,
     }

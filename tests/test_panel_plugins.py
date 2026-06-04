@@ -53,7 +53,12 @@ def test_aggregates_loads_users_sessions():
             "sessions": 2,
         },
     ]
-    ch = InMemoryChClient(seed=rows)
+    ch = InMemoryChClient(
+        responses=[
+            (lambda sql, _p: "GROUP BY plugin" in sql, rows),
+            (lambda sql, _p: "GROUP BY" not in sql, [{"plugins": 2, "pairs": 3}]),
+        ]
+    )
     out = plugins(
         ctx=AuthCtx(role="admin"),
         params={},

@@ -1,11 +1,13 @@
 """/api/plugins/deployed — what plugins are installed across the fleet.
 
 Aggregates claude_code.plugin_loaded events. Each row is one
-(plugin.name, plugin.version, marketplace.name) triple with:
+(plugin.name, plugin.version, marketplace.name, plugin.scope) tuple with:
   * unique users (distinct user_account_uuid)
   * unique sessions
   * total load events
-  * has_hooks / has_mcp / skill_path_count (latest sample)
+  * has_hooks / has_mcp / skill_path_count (a representative sample,
+    not "latest" — these flags are stable per plugin+version, so
+    `any(...)` is fine in practice)
 
 The aggregation matches the question "which plugins are deployed on
 which version, and where are users running them" — not a per-event
@@ -92,16 +94,33 @@ def plugins(
         for r in rows
     ]
 
-    # Distinct (plugin, version) pairs is the operationally interesting
-    # 'inventory' count — useful for "we have 12 plugins deployed across
-    # 4 versions" framing without making the operator sum the table.
-    distinct_pairs = {(i["plugin"], i["version"]) for i in items}
-    distinct_plugins = {i["plugin"] for i in items}
+    # Codex finding 2026-06-04: total_plugins / total_pairs must come from
+    # an independent fleet-wide query, not from the LIMIT 100 items list.
+    # An operator with > 100 plugin+version pairs would otherwise read a
+    # misleading "N plugins" headline that's actually "rows we showed".
+    totals_base, totals_params = ch_build(
+        spec, _BASE, event_names=["plugin_loaded"]
+    )
+    totals_sql = (
+        f"WITH plugin_events AS ({totals_base}) "
+        "SELECT "
+        "uniqExact(plugin_name) AS plugins, "
+        "uniqExact((plugin_name, plugin_version)) AS pairs "
+        "FROM plugin_events "
+        "WHERE plugin_name != ''"
+    )
+    totals_rows = ch.execute(totals_sql, totals_params)
+    if totals_rows:
+        total_plugins = int(totals_rows[0].get("plugins") or 0)
+        total_pairs = int(totals_rows[0].get("pairs") or 0)
+    else:
+        total_plugins = 0
+        total_pairs = 0
 
     return {
         "items": items,
-        "total_pairs": len(distinct_pairs),
-        "total_plugins": len(distinct_plugins),
+        "total_pairs": total_pairs,
+        "total_plugins": total_plugins,
     }
 
 
