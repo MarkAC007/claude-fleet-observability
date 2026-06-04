@@ -122,5 +122,11 @@ def _render_literal(v: Any) -> str:
         return str(v)
     if v is None:
         return "NULL"
-    s = str(v).replace("'", "''")
+    # GH #85 / CFO-INJ-01: escape backslash BEFORE quote-doubling. In
+    # ClickHouse a backslash is an escape character, so `\'` inside a
+    # single-quoted literal is a *single* quote — a trailing `\` in the
+    # operator input would otherwise break out of the literal even with
+    # the quote-doubling below. Backslash first; quote second. Matches the
+    # discipline in prom_query._quote.
+    s = str(v).replace("\\", "\\\\").replace("'", "''")
     return f"'{s}'"

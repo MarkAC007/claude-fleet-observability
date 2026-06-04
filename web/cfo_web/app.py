@@ -96,8 +96,64 @@ def _session_signer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(os.environ["CFO_SESSION_SECRET"], salt="cfo-session")
 
 
+# GH #85 / CFO-01 + CFO-02: the .env.example placeholders for the session
+# secret and agent bearer token are public values. A deployment that
+# inherits either default exposes:
+#   - CFO_SESSION_SECRET=dev-secret-change-me → any attacker can forge a
+#     validly-signed cfo_session cookie impersonating any user id; the
+#     pentest landed a full admin session this way.
+#   - CFO_AGENT_TOKEN=dev-agent-token-change-me → any attacker can inject
+#     metrics + logs into the OTLP ingest pipeline and read the skills
+#     manifest.
+# Refuse to boot on either default — mirrors the same fail-closed posture
+# the bootstrap admin password already gets from operator runbooks.
+# Tests opt out via CFO_ALLOW_DEFAULT_SECRETS=1, which is also what dev
+# `docker compose up` flips on the dev stack so the .env.example
+# placeholders keep working locally without surprising the operator.
+_DEFAULT_SESSION_SECRET = "dev-secret-change-me"
+_DEFAULT_AGENT_TOKEN = "dev-agent-token-change-me"
+
+
+def _enforce_secret_guards() -> None:
+    if os.environ.get("CFO_ALLOW_DEFAULT_SECRETS", "").lower() in {"1", "true", "yes"}:
+        return
+    bad: list[str] = []
+    if os.environ.get("CFO_SESSION_SECRET") == _DEFAULT_SESSION_SECRET:
+        bad.append("CFO_SESSION_SECRET")
+    if os.environ.get("CFO_AGENT_TOKEN") == _DEFAULT_AGENT_TOKEN:
+        bad.append("CFO_AGENT_TOKEN")
+    if bad:
+        names = ", ".join(bad)
+        raise RuntimeError(
+            f"refusing to start: {names} is set to the public default from "
+            ".env.example. Generate a strong secret (>=32 bytes CSPRNG) and "
+            "set it in your deployment environment, or set "
+            "CFO_ALLOW_DEFAULT_SECRETS=1 in trusted dev environments."
+        )
+
+
+_enforce_secret_guards()
+
+
 SESSION_COOKIE = "cfo_session"
 SESSION_MAX_AGE = 60 * 60 * 12  # 12h
+
+
+# GH #85 / CFO-03: session cookies need `Secure` so they're never sent over
+# plaintext HTTP. Set via env so dev `docker compose up` on plain HTTP still
+# works without operator intervention; production deployments serving via
+# Caddy auto-HTTPS should set CFO_COOKIE_SECURE=1 (or rely on the default,
+# which flips to True when CFO_ALLOW_DEFAULT_SECRETS is unset — i.e. in
+# any non-dev environment, mirroring the boot-guard's dev-vs-prod signal).
+def _cookie_secure() -> bool:
+    explicit = os.environ.get("CFO_COOKIE_SECURE")
+    if explicit is not None:
+        return explicit.lower() in {"1", "true", "yes"}
+    return os.environ.get("CFO_ALLOW_DEFAULT_SECRETS", "").lower() not in {
+        "1",
+        "true",
+        "yes",
+    }
 
 
 SKILL_BUNDLE_ROOT = Path(os.environ.get("CFO_SKILL_BUNDLE_ROOT", "/app/skill-bundle"))
@@ -176,6 +232,41 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="claude-fleet-observability — web", lifespan=lifespan)
+
+
+# GH #85 / CFO-03: browser-hardening response headers. The login page
+# embeds the brand SVG inline and the SPA loads its bundle from /assets
+# (same-origin), so a tight CSP is workable. HSTS is only meaningful
+# behind TLS — emitted on every response, but the browser only enforces
+# it on HTTPS responses; harmless on plain HTTP responses.
+_SECURITY_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Content-Security-Policy": (
+        "default-src 'self'; "
+        "img-src 'self' data:; "
+        "style-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; "
+        # `font-src 'self' data:` because the built SPA CSS includes
+        # @font-face URLs as data: URIs; without this, fonts fall back to
+        # `default-src 'self'` and get blocked (codex review GH #85).
+        "font-src 'self' data:; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'"
+    ),
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+@app.middleware("http")
+async def _security_headers(request, call_next):
+    response = await call_next(request)
+    for k, v in _SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
+
+
 app.include_router(admin_router)
 app.include_router(skills_router)
 app.include_router(mcp_router)
@@ -467,6 +558,7 @@ def auth_login_oidc(_request: Request) -> RedirectResponse:
         max_age=600,
         httponly=True,
         samesite="Lax",
+        secure=_cookie_secure(),
     )
     return resp
 
@@ -558,6 +650,7 @@ def auth_callback(request: Request) -> Response:
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="Lax",
+        secure=_cookie_secure(),
     )
     resp.delete_cookie("cfo_oidc_state")
     return resp
@@ -580,6 +673,7 @@ def _issue_session(user_row, redirect_to: str = "/") -> Response:
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="Lax",
+        secure=_cookie_secure(),
     )
     return resp
 

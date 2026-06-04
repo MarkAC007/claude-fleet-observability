@@ -135,6 +135,16 @@ services:
       CFO_OIDC_ROLE_VIEWER_GROUPS: ${CFO_OIDC_ROLE_VIEWER_GROUPS:-viewers}
       # Session signing — change in prod. Cookie TTL 12h, HttpOnly, SameSite=Lax.
       CFO_SESSION_SECRET: ${CFO_SESSION_SECRET:-dev-secret-change-me}
+      # GH #85 / CFO-01 + CFO-02: the app refuses to boot when either the
+      # session secret or the agent token is the .env.example default.
+      # Codex review on the first pass flagged the previous default of `1`
+      # here — that bypassed the guard for any deploy that forgot to set
+      # the env var, defeating the whole fail-closed posture. We now
+      # default to `0`: a production deploy without the var fails closed.
+      # Dev users copy `.env.example → .env`, which sets the var to `1`,
+      # so the local stack still boots out of the box; they only see the
+      # guard if they accidentally remove the .env file.
+      CFO_ALLOW_DEFAULT_SECRETS: ${CFO_ALLOW_DEFAULT_SECRETS:-0}
       # Optional bootstrap admin (local-account fallback). Empty disables.
       CFO_BOOTSTRAP_ADMIN_EMAIL: ${CFO_BOOTSTRAP_ADMIN_EMAIL:-}
       CFO_BOOTSTRAP_ADMIN_PASSWORD: ${CFO_BOOTSTRAP_ADMIN_PASSWORD:-}

@@ -22,6 +22,7 @@ row.
 from __future__ import annotations
 
 import os
+import secrets
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -287,8 +288,11 @@ def _check_agent_bearer(request: Request) -> None:
         raise HTTPException(status_code=401, detail="bearer token required")
     presented = auth[len("Bearer ") :]
 
+    # GH #85 / CFO-02 minor: constant-time compare for parity with the
+    # per-user path + bootstrap-code check. A network-timing oracle on a
+    # bytewise `==` is impractical in practice, but it's a cheap fix.
     shared = os.environ.get("CFO_AGENT_TOKEN")
-    if shared and presented == shared:
+    if shared and secrets.compare_digest(presented, shared):
         return
 
     store = get_agent_token_store()
