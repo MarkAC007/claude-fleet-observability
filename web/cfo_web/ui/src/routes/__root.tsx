@@ -61,11 +61,9 @@ function FilterBar({
         value={spec.user || ""}
         onChange={(e) => onChange({ ...spec, user: e.target.value })}
       />
-      <input
-        className="bg-zinc-900 rounded px-3 py-1 text-sm font-mono"
-        placeholder="team"
+      <TeamFilter
         value={spec.team || ""}
-        onChange={(e) => onChange({ ...spec, team: e.target.value })}
+        onChange={(team) => onChange({ ...spec, team })}
       />
       <HostFilter
         value={spec.host || ""}
@@ -82,6 +80,46 @@ function FilterBar({
         <option value="90d">90d</option>
       </select>
     </div>
+  );
+}
+
+function TeamFilter({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (team: string) => void;
+}) {
+  // PR #3: team now resolves through the admin-managed users.team
+  // column on the backend, so the dropdown surfaces whatever tags the
+  // admin has actually applied — no more guessing whether the team
+  // tag exists in the data.
+  const q = useQuery({
+    queryKey: ["teams"],
+    queryFn: async () => {
+      const r = await fetch("/api/users/teams", {
+        credentials: "same-origin",
+      });
+      if (!r.ok) throw new Error(`/api/users/teams → ${r.status}`);
+      return (await r.json()) as { teams: string[] };
+    },
+    staleTime: 60_000,
+  });
+  const teams = q.data?.teams ?? [];
+  return (
+    <select
+      className="bg-zinc-900 rounded px-3 py-1 text-sm font-mono"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label="Filter by team"
+    >
+      <option value="">all teams</option>
+      {teams.map((t) => (
+        <option key={t} value={t}>
+          {t}
+        </option>
+      ))}
+    </select>
   );
 }
 

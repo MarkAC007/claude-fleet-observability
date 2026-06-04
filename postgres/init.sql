@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE INDEX IF NOT EXISTS users_email_normalized_idx ON users (email_normalized);
+-- PR #3: list_by_team() resolves the dashboard team filter to the set of
+-- users in that team. Partial index keeps it tiny — most rows are NULL.
+CREATE INDEX IF NOT EXISTS users_team_idx ON users (team) WHERE team IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS skills_registry (
     id                    BIGSERIAL PRIMARY KEY,

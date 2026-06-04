@@ -48,6 +48,20 @@ class RoleChange(BaseModel):
     role: Literal["admin", "member", "viewer"]
 
 
+class TeamChange(BaseModel):
+    """PR #3: admin assigns a free-text team tag to a user. Filters resolve
+    `?team=foo` through users.team — so this is how the operator builds the
+    team membership list.
+
+    Constraints kept intentionally loose: any non-empty ASCII tag up to 64
+    chars. Tighter rules (allowed-list, RBAC scopes) live elsewhere. Empty
+    string / null clears the tag.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    team: str | None = None
+
+
 def _row_to_dict(r) -> dict:
     d = asdict(r)
     # Don't leak the oidc_subject in admin listings — display_name + email
@@ -62,6 +76,54 @@ def list_users(request: Request) -> dict:
     store = get_user_store()
     rows = [_row_to_dict(r) for r in store.list_users()]
     return {"rows": rows[:500], "total": len(rows)}
+
+
+@router.patch("/api/users/{user_id}/team")
+def patch_user_team(
+    user_id: int,
+    request: Request,
+    payload: TeamChange = Body(...),
+) -> dict:
+    _require_admin(request)
+    store = get_user_store()
+    target = store.get(user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="user not found")
+
+    # Light validation. Length-cap matches the typical Postgres VARCHAR(64)
+    # column conventions and avoids accidental novel-length tags.
+    new_team = (payload.team or "").strip() or None
+    if new_team is not None and len(new_team) > 64:
+        raise HTTPException(status_code=400, detail="team tag too long")
+
+    old_team = target.team
+    store.update_team(user_id, new_team)
+
+    get_audit_log_store().append(
+        actor_user_id=_actor_user_id(request),
+        action="users.team_change",
+        target_type="user",
+        target_id=str(user_id),
+        before_json={"team": old_team},
+        after_json={"team": new_team},
+    )
+
+    refreshed = store.get(user_id)
+    return _row_to_dict(refreshed)
+
+
+@router.get("/api/users/teams")
+def list_teams(request: Request) -> dict:
+    """Return the distinct team tags currently in use. Used by the
+    FilterBar to render team as a dropdown sourced from real data
+    instead of asking the operator to remember tag spellings.
+
+    Backed by store.list_teams() (a dedicated SELECT DISTINCT) so the
+    dropdown surfaces every tag regardless of how many users sit on top
+    of the 500-row admin listing cap."""
+    _require_admin(request)
+    store = get_user_store()
+    return {"teams": store.list_teams()}
 
 
 @router.patch("/api/users/{user_id}/role")

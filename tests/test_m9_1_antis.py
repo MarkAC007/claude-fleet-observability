@@ -51,14 +51,12 @@ def _pg_class_node(class_name: str) -> ast.ClassDef:
 
 
 INIT_SQL_SHA256 = (
-    # Bumped 2026-06-02 for the GH #34 column-default fix on
-    # telemetry_settings.otlp_endpoint: the placeholder
-    # 'https://collector.example.com' became the empty string. The original
-    # M9.1 anti ("milestone adds zero schema") was about M9.1 itself, not a
-    # lifetime ban on schema changes — post-M9.1 fixes legitimately bump
-    # this. If you change init.sql again, recompute:
+    # Bumped 2026-06-04 for PR #3: added a partial index on users(team) to
+    # support filters.parse_query → store.list_by_team() resolution of the
+    # admin-managed team tag. Column already existed; only the index is new.
+    # If you change init.sql again, recompute:
     #   sha256sum postgres/init.sql
-    "92d476c7171615e4ef4d2027c4cbaca066a57d278c52fb7a31dd0a5f4bc36086"
+    "10643f96b047d9ebbc9e6fa1cbffdb4d276cb4901c1771f8414bde6757a17ebc"
 )
 
 

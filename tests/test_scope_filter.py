@@ -67,6 +67,65 @@ def test_member_preserves_non_identity_filters():
     assert out.source == "claude_code"
 
 
+# --- PR #3: team-filter interaction with non-admin scope.
+
+
+def test_non_admin_in_team_sees_only_own_data():
+    """Codex review HIGH#1(b): non-admin asking for a team they ARE in
+    must still be scoped to their own identity (§5 contract holds),
+    not to the whole team."""
+    from cfo_web.filters import FilterSpec
+    from cfo_web.scope import AuthCtx, scope_to_filter
+
+    spec = FilterSpec(
+        team_filter="engineering",
+        account_uuids=["acc_alice", "acc_bob"],
+    )
+    out = scope_to_filter(
+        spec, AuthCtx(role="member", account_uuid="acc_alice"),
+    )
+    assert out.deny_all is False
+    assert out.account_uuids == ["acc_alice"]
+
+
+def test_non_admin_not_in_team_denied():
+    """Codex review HIGH#1(b): a non-admin asking for a team they're NOT
+    in must deny_all — otherwise the panel silently returns their own
+    data, misleading them into thinking that's the team's data."""
+    from cfo_web.filters import FilterSpec
+    from cfo_web.scope import AuthCtx, scope_to_filter
+
+    spec = FilterSpec(
+        team_filter="research",
+        account_uuids=["acc_alice", "acc_bob"],
+    )
+    out = scope_to_filter(
+        spec, AuthCtx(role="member", account_uuid="acc_carol"),
+    )
+    assert out.deny_all is True
+    assert out.account_uuids == []
+    assert out.enduser_ids == []
+
+
+def test_non_admin_in_team_via_enduser_id_sees_only_own_data():
+    """Same as the account_uuid case but for an enduser_id (non-OAuth)
+    user in a team that contains both identity types."""
+    from cfo_web.filters import FilterSpec
+    from cfo_web.scope import AuthCtx, scope_to_filter
+
+    spec = FilterSpec(
+        team_filter="mixed",
+        account_uuids=["acc_alice"],
+        enduser_ids=["carol@x"],
+    )
+    out = scope_to_filter(
+        spec, AuthCtx(role="member", enduser_id="carol@x"),
+    )
+    assert out.deny_all is False
+    assert out.enduser_ids == ["carol@x"]
+    assert out.account_uuids == []
+
+
 # --- AST guard: scope.py must not reference 'email' anywhere (display-only column).
 
 

@@ -96,7 +96,9 @@ def test_find_by_subject_returns_row_or_none():
     from cfo_web.users import PgUserStore
 
     cur = FakeCursor(fetchone_results=[
-        (7, "sub-A", "acc_1", None, "a@x", "a@x", "Alice", "admin"),
+        # SELECT projection columns: id, oidc_subject, account_uuid,
+        # enduser_id, email, email_normalized, display_name, role, team.
+        (7, "sub-A", "acc_1", None, "a@x", "a@x", "Alice", "admin", None),
         None,
     ])
     store = PgUserStore(make_factory(cur))
@@ -104,6 +106,7 @@ def test_find_by_subject_returns_row_or_none():
     hit = store.find_by_subject("sub-A")
     assert hit is not None
     assert hit.id == 7 and hit.role == "admin"
+    assert hit.team is None
 
     miss = store.find_by_subject("nope")
     assert miss is None
@@ -187,9 +190,10 @@ def test_list_users_orders_by_id_asc_with_cap():
     # Stub fetchall to return three rows.
     cur._fetchall_rows = [
         [
-            (1, "s1", None, "eu1", "a@x", "a@x", "A", "admin"),
-            (2, "s2", "acc_2", None, "b@x", "b@x", "B", "member"),
-            (3, "s3", None, "eu3", "c@x", "c@x", "C", "viewer"),
+            # 9-column projection: …, role, team
+            (1, "s1", None, "eu1", "a@x", "a@x", "A", "admin", "engineering"),
+            (2, "s2", "acc_2", None, "b@x", "b@x", "B", "member", None),
+            (3, "s3", None, "eu3", "c@x", "c@x", "C", "viewer", "platform"),
         ]
     ]
     cur.fetchall = lambda: cur._fetchall_rows.pop(0) if cur._fetchall_rows else []
