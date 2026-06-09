@@ -35,7 +35,7 @@ pyyaml==6.0.2
 shiv==1.0.8
 
 # Pydantic v2 — agent's body schemas.
-pydantic==2.10.4
+pydantic==2.13.4
 
 # M9 — Playwright drives the e2e suite under tests/e2e/.
 # Chromium browser installed separately via `playwright install chromium`.
