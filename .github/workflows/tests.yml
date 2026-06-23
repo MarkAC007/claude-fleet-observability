@@ -46,7 +46,7 @@ jobs:
           - 9000:9000
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # The byte-equality anti against `web/requirements.txt` and the M5
           # dep-pin test both `git show`/`git diff` against `origin/main`.
